@@ -36,6 +36,12 @@
     });
     return out;
   }
+  // Texto de todas las páginas de un PDF, en renglones (para leer planeaciones sin IA)
+  WD.pdfRenglones = async (file, maxPag = 400) => {
+    const lib = await cargar(); const [tarea, doc] = await abrir(lib, new Uint8Array(await file.arrayBuffer())); const out = [];
+    for (let p = 1; p <= Math.min(doc.numPages, maxPag); p++) { const pg = await doc.getPage(p); out.push(await renglones(pg)); pg.cleanup(); }
+    try { await tarea.destroy(); } catch (_) {} return out;
+  };
   WD.leerDiagnosticoAgenda = async (file, avance = () => {}) => {
     const lib = await cargar();
     const [tarea, doc] = await abrir(lib, new Uint8Array(await file.arrayBuffer()));

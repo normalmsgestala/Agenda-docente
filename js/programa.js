@@ -33,6 +33,7 @@
     let i = xs.findIndex((x) => WD.norm(x.c) === k); if (i < 0) { xs.push({ c: txt, p: [] }); i = xs.length - 1; WD.save(); }
     const e = xs[i]; let cambio = false;
     (s.pdaTexto && s.pdaTexto.length ? s.pdaTexto : [s.pda]).map(limpiarPDA).filter((t) => t.length > 8).forEach((t) => { if (!e.p.some((p) => WD.norm(p.t) === WD.norm(t))) { e.p.push({ t, i: [] }); cambio = true; } });
+    if (!e.p.length) { e.p.push({ t: 'Evaluación del contenido (este contenido no está en el catálogo de tu grado)', i: [] }); cambio = true; }
     if (cambio) WD.save(); return BASE_EXTRA + i;
   };
   WD.pdaDe = (act) => { if (!act || !act.pda) return null; const c = contDe(act.campo, act.pda.c); const p = c && c.p[act.pda.p]; return p ? { contenido: c.c, pda: p.t, indicadores: p.i, ci: act.pda.c, pi: act.pda.p } : null; };

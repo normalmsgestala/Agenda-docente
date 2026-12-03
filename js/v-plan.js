@@ -14,7 +14,38 @@
     box.innerHTML = WD.CAMPOS.map((c) => { const st = leyendo.avance[c] || 'leyendo'; return `<span class="pill ${st === 'ok' ? 'ok' : st === 'error' ? 'bad' : ''}">${st === 'leyendo' ? '<span class="spinner" style="width:10px;height:10px"></span>' : ESTADO_TXT[st]} ${WD.CAMPO_CORTO[c]}</span>`; }).join('');
     const seg = document.getElementById('pl-seg'); if (seg) seg.textContent = Math.round((Date.now() - leyendo.t0) / 1000) + ' s';
   }
+  // Guarda planeaciones leídas sin IA (si ya estaba la misma, se reemplaza)
+  function guardarPlanes(planes) {
+    const igual = (x) => planes.some((p) => p.nombre === x.nombre && p.periodo && p.periodo === x.periodo);
+    const viejas = new Set(WD.state.planeaciones.filter(igual).flatMap((x) => x.sesiones.map((s) => s.id)));
+    WD.state.planeaciones = WD.state.planeaciones.filter((x) => !igual(x));
+    WD.state.actividades = WD.state.actividades.filter((a) => !viejas.has(a.sesionId) || Object.keys(a.calif || {}).length);
+    WD.state.planeaciones.push(...planes); WD.save();
+  }
+  async function subirVarios(files) {
+    if (files.length === 1) return subir(files[0]);
+    let ok = 0, ses = 0; const malos = [];
+    for (const f of files) {
+      try { const pl = /\.pdf$/i.test(f.name) && WD.leerLibretaPDF ? await WD.leerLibretaPDF(f) : /\.docx$/i.test(f.name) ? await WD.leerPlaneacionDocx(f) : null;
+        if (pl && pl.length) { guardarPlanes(pl); ok++; ses += pl.reduce((k, p) => k + p.sesiones.length, 0); } else malos.push(f.name); } catch (e) { console.warn(e); malos.push(f.name); }
+    }
+    WD.refrescar();
+    WD.petDecir(`Leí ${ok} archivo${ok === 1 ? '' : 's'} sin IA: ${ses} sesiones con su contenido. Ya aparecen en Inicio y sus PDA en Evaluación.${malos.length ? ` No pude leer: ${malos.join(', ')} (súbelos de uno en uno).` : ''}`, 'evaluacion');
+  }
   async function subir(file) {
+    // Libreta modelo en PDF (fecha, campo, contenido y proyecto por página): se lee directo, sin IA
+    if (/\.pdf$/i.test(file.name) && WD.leerLibretaPDF) {
+      try {
+        WD.toast('Revisando el PDF…', 2500);
+        const planes = await WD.leerLibretaPDF(file);
+        if (planes && planes.length) {
+          guardarPlanes(planes); WD.refrescar();
+          const p = planes[0]; const cont = new Set(p.sesiones.map((s) => s.campo + s.contenido)).size;
+          WD.petDecir(`¡Listo! Leí «${file.name}» sin IA: ${p.sesiones.length} sesiones (${p.periodo.toLowerCase()}) con ${cont} contenidos. En Evaluación › Por contenido y PDA ya están sus PDA para calificar.`, 'evaluacion');
+          return;
+        }
+      } catch (e) { console.warn('No se pudo leer el PDF directo', e); }
+    }
     // Word con el formato de tablas por sesión: se lee directo, al instante y sin IA
     if (/\.docx$/i.test(file.name)) {
       try {
@@ -100,7 +131,7 @@
           ${WD.ai.tieneClave() ? '' : '<p class="note small">Para leer planeaciones se usa tu Gemini. Se conecta una sola vez.</p>'}</div>
         <div class="stack" style="justify-items:start">${leyendo ? `<div class="stack" style="gap:6px"><div class="row"><span class="small">Leyendo “${esc(leyendo.nombre)}” · <b id="pl-seg">${Math.round((Date.now() - leyendo.t0) / 1000)} s</b></span></div><div class="row" id="pl-avance"></div><span class="tiny muted">Puedes seguir usando la app; te aviso al terminar.</span></div>` : `<button class="btn pri" data-act="subirPlan">${WD.icon('subir')} Elegir archivo</button>`}
           ${ps.some((p) => p.ejemplo) || leyendo ? '' : `<button class="btn ghost sm" data-act="planEjemplo">Ver un ejemplo en esta semana</button>`}</div>
-        <input type="file" id="in-plan" accept=".pdf,.docx,application/pdf" hidden></div></div>
+        <input type="file" id="in-plan" accept=".pdf,.docx,application/pdf" multiple hidden></div></div>
       ${ps.length ? `<div class="stack">${ps.map((p) => { const f = p.sesiones.map((s) => s.fecha).sort(); const porCampo = WD.CAMPOS.map((c) => [c, p.sesiones.filter((s) => s.campo === c).length]).filter((x) => x[1]); return `<div class="card">
           <div class="card-h"><div class="grow"><h3>${esc(p.nombre)} ${p.ejemplo ? '<span class="pill warn">ejemplo</span>' : ''}</h3><div class="small muted">${esc(p.periodo || '')} · ${p.sesiones.length} sesiones · ${f.length ? `${esc(f[0])} a ${esc(f[f.length - 1])}` : ''}</div></div>
             <div class="row">${porCampo.map(([c, n]) => `<span class="pill">${WD.CAMPO_CORTO[c]} ${n}</span>`).join('')}</div>
@@ -109,7 +140,7 @@
         </div>`; }).join('')}</div>`
       : `<div class="empty"><h3>Aún no hay planeaciones</h3><p class="small">Cuando subas una, tus clases aparecen en Inicio con su hora y su lista de evaluación.</p></div>`}`;
     },
-    after(v) { v.querySelector('#in-plan')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) subir(f); }); v.querySelector('#in-agenda')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) WD.subirAgenda(f); }); pintarAvance(); WD.agendaPintar && WD.agendaPintar(); },
+    after(v) { v.querySelector('#in-plan')?.addEventListener('change', (e) => { const fs = [...e.target.files]; if (fs.length) subirVarios(fs); }); v.querySelector('#in-agenda')?.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) WD.subirAgenda(f); }); pintarAvance(); WD.agendaPintar && WD.agendaPintar(); },
   };
 
   /* ---------- horario ---------- */
