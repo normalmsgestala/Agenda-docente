@@ -487,3 +487,10 @@ body.expo-on .pet { display: none; }
 /* en celular, un botón con texto largo se parte en dos renglones en lugar de salirse de la pantalla */
 @media (max-width: 520px) { .btn { max-width: 100%; white-space: normal; text-align: center; } }
 .aviso-version { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.25); font-size: 14px; max-width: calc(100vw - 32px); }
+
+/* menú en grupos */
+.nav-pleg { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left; }
+.nav-pleg:hover { color: var(--muted); }
+.nav-pleg svg { transition: transform .15s; }
+.nav-grupo.cerrado .nav-pleg svg { transform: rotate(-90deg); }
+.nav-grupo.cerrado .nav-items { display: none; }

@@ -51,20 +51,18 @@
   };
   WD.icon = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || P.pronto}"/></svg>`;
 
-  const NAV = [
-    { id: 'inicio', t: 'Inicio' }, { id: 'grupo', t: 'Mi grupo' }, { id: 'atencion', t: 'Atención diferenciada' }, { id: 'asistencia', t: 'Asistencia' }, { id: 'conducta', t: 'Conducta' },
-    { id: 'evaluacion', t: 'Evaluación' }, { id: 'padres', t: 'Actividades para padres' }, { id: 'examenes', t: 'Exámenes' }, { id: 'listas', t: 'Listas y notas' }, { id: 'agenda', t: 'Para la agenda' }, { id: 'planeacion', t: 'Planeación' }, { id: 'horario', t: 'Horario' },
-    { id: 'incidencias', t: 'Incidencias' }, { id: 'calendario', t: 'Calendario y CTE' },
-    { id: 'juntas', t: 'Juntas con padres' },
-    { id: 'herramientas', t: 'Herramientas de aula' },
-    { id: 'tombola', t: 'Tómbola' },
-    { id: 'idai', t: 'IDAI / ICE' },
-    { id: 'banco', t: 'Banco del grupo' },
-    { id: 'control', t: 'Control administrativo' },
-    { id: 'comisiones', t: 'Comisiones y cumpleaños' },
-    { id: 'familias', t: 'Comunicación con familias' },
+  // Menú en grupos: lo de todos los días arriba; lo que se usa de vez en cuando, plegado
+  const GRUPOS = [
+    { t: '', items: [{ id: 'inicio', t: 'Inicio' }] },
+    { t: 'Mi día', items: [{ id: 'asistencia', t: 'Asistencia' }, { id: 'conducta', t: 'Conducta' }, { id: 'horario', t: 'Horario' }, { id: 'planeacion', t: 'Planeación' }] },
+    { t: 'Evaluar', items: [{ id: 'evaluacion', t: 'Evaluación' }, { id: 'listas', t: 'Listas y notas' }, { id: 'idai', t: 'IDAI / ICE' }, { id: 'atencion', t: 'Atención diferenciada' }, { id: 'examenes', t: 'Exámenes' }] },
+    { t: 'Familias y escuela', items: [{ id: 'padres', t: 'Actividades para padres' }, { id: 'incidencias', t: 'Incidencias' }, { id: 'juntas', t: 'Juntas con padres' }, { id: 'calendario', t: 'Calendario y CTE' }, { id: 'control', t: 'Control administrativo' }, { id: 'familias', t: 'Comunicación con familias' }] },
+    { t: 'Herramientas del salón', plegable: 'herr', items: [{ id: 'herramientas', t: 'Herramientas de aula' }, { id: 'tombola', t: 'Tómbola' }, { id: 'banco', t: 'Banco del grupo' }, { id: 'comisiones', t: 'Comisiones y cumpleaños' }, { id: 'agenda', t: 'Para la agenda' }] },
   ];
-  const NAV2 = [{ id: 'escuela', t: 'Escuela' }, { id: 'ajustes', t: 'Ajustes' }];
+  const NAV = GRUPOS.flatMap((g) => g.items);
+  const plegado = (k) => { try { return localStorage.getItem('nav-' + k) !== 'abierto'; } catch (_) { return true; } };
+  WD.act.navPlegar = (el) => { const k = el.dataset.k; const ab = plegado(k); try { localStorage.setItem('nav-' + k, ab ? 'abierto' : 'cerrado'); } catch (_) {} const g = el.closest('.nav-grupo'); g.classList.toggle('cerrado', !ab); el.setAttribute('aria-expanded', ab ? 'true' : 'false'); };
+  const NAV2 = [{ id: 'grupo', t: 'Mi grupo' }, { id: 'escuela', t: 'Escuela' }, { id: 'ajustes', t: 'Ajustes' }];
   const PRONTO = [];
   WD.PRONTO = PRONTO;
 
@@ -113,7 +111,11 @@
     <div class="app">
       <aside class="side" id="side" aria-label="Menú">
         <div class="brand"><div class="t">Agenda Maestro</div><div class="n">${esc(WD.state.docente.nombre)}</div></div>
-        <nav class="nav">${NAV.map((n) => `<a href="#${n.id}" class="${id === n.id ? 'on' : ''}">${WD.icon(n.id)}${n.id === 'banco' ? esc(WD.state.banco?.ajustes?.nombre || n.t) : n.t}</a>`).join('')}
+        <nav class="nav">${GRUPOS.map((g) => { const enlaces = g.items.map((n) => `<a href="#${n.id}" class="${id === n.id ? 'on' : ''}">${WD.icon(n.id)}${n.id === 'banco' ? esc(WD.state.banco?.ajustes?.nombre || n.t) : n.t}</a>`).join('');
+            if (!g.t) return enlaces;
+            if (!g.plegable) return `<div class="nav-grupo"><div class="nav-sec">${g.t}</div>${enlaces}</div>`;
+            const cerrado = plegado(g.plegable) && !g.items.some((n) => n.id === id);
+            return `<div class="nav-grupo ${cerrado ? 'cerrado' : ''}"><button type="button" class="nav-sec nav-pleg" data-act="navPlegar" data-k="${g.plegable}" aria-expanded="${cerrado ? 'false' : 'true'}">${g.t}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-items">${enlaces}</div></div>`; }).join('')}
           <div class="nav-sec">Configuración</div>
           ${NAV2.map((n) => `<a href="#${n.id}" class="${id === n.id ? 'on' : ''}">${WD.icon(n.id)}${n.t}</a>`).join('')}
           ${PRONTO.length ? '<div class="nav-sec">Próximamente</div>' : ''}

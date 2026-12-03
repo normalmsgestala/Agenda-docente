@@ -44,8 +44,10 @@
       <td>${ctl}</td>
       <td class="r nota">${n === null ? '<span class="faint">—</span>' : WD.round1(Math.max(n, 0))}</td></tr>`;
   }
+  const completas = new Map();
   WD.abrirActividad = async (id, nueva) => {
     const i = WD.state.actividades.findIndex((x) => x.id === id); if (i < 0) return; const act = WD.state.actividades[i];
+    if (!completas.has(id)) WD.marcarEstadoActividad(act);
     const als = WD.alumnosActivos(); const fotos = {};
     const auto = valorAuto(act);
     WD.abrirDrawer(nueva ? 'Nueva actividad' : (act.nombre || 'Actividad'), `
@@ -101,7 +103,18 @@
   };
   WD.act.calNE = (el) => { const act = actDe(el); act.calif = act.calif || {}; WD.alumnosActivos().forEach((a) => { if (WD.califActividad(act, a.id) === null) act.calif[a.id] = 0; }); WD.save(); repintar(act); };
   const actDe = (el) => WD.state.actividades.find((a) => a.id === el.dataset.a);
-  const repintar = (act) => { const y = document.querySelector('.drawer-b')?.scrollTop; WD.abrirActividad(act.id).then(() => { const b = document.querySelector('.drawer-b'); if (b) b.scrollTop = y; }); };
+  // Al calificar al último alumno de una actividad: un cierre con el resultado del grupo
+  function revisarCompleta(act) {
+    const als = WD.alumnosActivos(); if (!als.length) return;
+    const ns = als.map((a) => WD.califActividad(act, a.id)); const llena = ns.every((x) => x !== null); const antes = completas.get(act.id);
+    completas.set(act.id, llena);
+    if (!llena || antes !== false) return;
+    const ent = ns.filter((x, i) => !(act.calif[als[i].id] === 0)); const ne = als.length - ent.length;
+    const prom = ent.length ? WD.round1(ent.reduce((t, x) => t + x, 0) / ent.length) : null;
+    WD.toast(`✓ ¡Terminaste de calificar «${act.nombre || 'la actividad'}»! ${prom !== null ? `Promedio ${prom} · ` : ''}${ent.length} de ${als.length} entregaron${ne ? ` · ${ne} NE` : ''}.`, 5000);
+  }
+  WD.marcarEstadoActividad = (act) => { const als = WD.alumnosActivos(); completas.set(act.id, als.every((a) => WD.califActividad(act, a.id) !== null)); };
+  const repintar = (act) => { revisarCompleta(act); const y = document.querySelector('.drawer-b')?.scrollTop; WD.abrirActividad(act.id).then(() => { const b = document.querySelector('.drawer-b'); if (b) b.scrollTop = y; }); };
   WD.act.calNota = (el) => { const act = actDe(el); act.calif = act.calif || {}; const v = Number(el.dataset.v); act.calif[el.dataset.al] = act.calif[el.dataset.al] === v ? null : v; WD.save(); repintar(act); };
   WD.act.calCheck = (el) => { const act = actDe(el); act.calif = act.calif || {}; const r = act.calif[el.dataset.al] = (typeof act.calif[el.dataset.al] === 'object' && act.calif[el.dataset.al]) || { checks: [] }; r.checks = r.checks || []; r.checks[el.dataset.i] = !r.checks[el.dataset.i]; delete r.ia; WD.save(); repintar(act); };
   WD.act.calNivel = (el) => { const act = actDe(el); act.calif = act.calif || {}; const r = act.calif[el.dataset.al] = (typeof act.calif[el.dataset.al] === 'object' && act.calif[el.dataset.al]) || { niveles: [] }; r.niveles = r.niveles || []; const l = Number(el.dataset.l); r.niveles[el.dataset.i] = r.niveles[el.dataset.i] === l ? null : l; delete r.ia; WD.save(); repintar(act); };

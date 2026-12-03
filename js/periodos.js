@@ -25,6 +25,42 @@
     return `<div class="row" style="gap:8px"><div class="tabs">${[1, 2, 3].map((n) => `<button class="${v === n ? 'on' : ''}" data-act="triVer" data-n="${n}">Trimestre ${n}</button>`).join('')}<button class="${v === 0 ? 'on' : ''}" data-act="triVer" data-n="0">Ciclo</button></div>
       <span class="small muted">${corto(r.desde)} – ${corto(r.hasta)}</span><button class="btn sm ghost" data-act="triFechas">Fechas</button></div>`;
   };
+  // Días de clase (lunes a viernes) que faltan para que termine el trimestre actual
+  WD.diasParaCerrar = () => { const n = WD.triActual(); const r = WD.rangoTri(n); let d = new Date(), k = 0; const fin = WD.parseISO(r.hasta); while (WD.iso(d) <= r.hasta && k < 200) { if (d.getDay() > 0 && d.getDay() < 6 && !(WD.diaSinClases && WD.diaSinClases(WD.iso(d)))) k++; d = WD.addDays(d, 1); } return { n, dias: k, hasta: r.hasta, fin }; };
+  // Aviso en Inicio: lo que falta antes de cerrar el trimestre (ley de Parkinson: un plazo visible)
+  WD.avisoTrimestreHTML = () => {
+    if (!WD.alumnosActivos().length) return '';
+    const c = WD.diasParaCerrar(); const hoy = WD.iso(new Date()); const als = WD.alumnosActivos();
+    const pend = WD.state.actividades.filter((a) => a.trimestre === c.n && (a.fecha || '') <= hoy && als.some((x) => WD.califActividad(a, x.id) === null)).length;
+    if (c.dias > 20 && !pend) return '';
+    const urg = c.dias <= 5;
+    return `<a class="card row" href="#evaluacion" style="text-decoration:none;color:inherit;gap:12px${urg ? ';border-color:var(--warn)' : ''}">
+      <div style="text-align:center;min-width:64px"><div style="font-size:30px;font-weight:700;line-height:1">${c.dias}</div><div class="tiny muted">día${c.dias === 1 ? '' : 's'} de clase</div></div>
+      <div style="flex:1;min-width:0"><b>${c.dias <= 20 ? `Faltan ${c.dias} día${c.dias === 1 ? '' : 's'} para cerrar el trimestre ${c.n}` : `Trimestre ${c.n}`}</b><div class="small muted">Termina el ${esc(WD.fechaLarga(c.hasta))}.${pend ? ` Tienes <b>${pend}</b> actividad${pend === 1 ? '' : 'es'} con alumnos sin calificar.` : ' Todo lo evaluado está calificado.'}</div></div>
+      <span class="pill ${pend ? (urg ? 'bad' : 'warn') : 'ok'}">${pend ? 'Por calificar' : 'Al día'}</span></a>`;
+  };
+  // Al cerrar el trimestre: un resumen de cómo le fue al grupo (regla del pico y el final)
+  WD.resumenTrimestre = (n) => {
+    const als = WD.alumnosActivos(); const r = WD.rangoTri(n);
+    const proms = als.map((a) => WD.resumenAlumno(a.id, n).promedio).filter((x) => x !== null && x !== undefined);
+    const prom = proms.length ? WD.round1(proms.reduce((t, x) => t + x, 0) / proms.length) : null;
+    const asis = als.map((a) => WD.asistAlumno(a.id, r.desde, r.hasta).porcentaje).filter((x) => x !== null);
+    const pa = asis.length ? WD.round1(asis.reduce((t, x) => t + x, 0) / asis.length) : null;
+    const cond = WD.conductaResumen ? als.map((a) => WD.conductaResumen(a.id, r.desde, r.hasta).pct).filter((x) => x !== null) : [];
+    const pc = cond.length ? Math.round((100 * cond.reduce((t, x) => t + x, 0)) / cond.length) : null;
+    const acts = WD.state.actividades.filter((a) => a.trimestre === n).length;
+    const inc = (WD.state.incidencias || []).filter((i) => i.fecha >= r.desde && i.fecha <= r.hasta).length;
+    const mejores = als.map((a) => [a, WD.resumenAlumno(a.id, n).promedio]).filter((x) => x[1] !== null && x[1] !== undefined).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    const apoyo = als.map((a) => [a, WD.resumenAlumno(a.id, n).promedio]).filter((x) => x[1] !== null && x[1] !== undefined && x[1] < 6);
+    const tile = (v, t) => `<div class="card" style="text-align:center;padding:12px"><div style="font-size:26px;font-weight:700">${v ?? '—'}</div><div class="tiny muted">${t}</div></div>`;
+    WD.modal(`<div class="row"><h2 style="flex:1">¡Trimestre ${n} cerrado! 🎉</h2><button class="x" data-act="cerrarModal" aria-label="Cerrar">×</button></div>
+      <p class="small muted" style="margin:0">Así le fue a tu grupo del ${esc(WD.fechaLarga(r.desde))} al ${esc(WD.fechaLarga(r.hasta))}.</p>
+      <div class="grid g2" style="gap:8px">${tile(prom, 'Promedio del grupo')}${tile(pa !== null ? pa + '%' : null, 'Asistencia')}${tile(pc !== null ? pc + '%' : null, 'Conducta')}${tile(acts, 'Actividades evaluadas')}</div>
+      ${mejores.length ? `<p class="small" style="margin:0"><b>Promedios más altos:</b> ${mejores.map(([a, p]) => `${esc(WD.nombreLista(a))} (${p})`).join(' · ')}</p>` : ''}
+      ${apoyo.length ? `<p class="small" style="margin:0"><b>Necesitan apoyo (menos de 6):</b> ${apoyo.map(([a, p]) => `${esc(WD.nombreLista(a))} (${p})`).join(' · ')}</p>` : ''}
+      ${inc ? `<p class="small muted" style="margin:0">Incidencias en el trimestre: ${inc}.</p>` : ''}
+      <div class="row" style="justify-content:flex-end;gap:8px"><a class="btn" href="#evaluacion" data-act="cerrarModal">Ver evaluación</a><button class="btn pri" data-act="cerrarModal">Listo</button></div>`);
+  };
   WD.act.triVer = (el) => { WD.triSel = Number(el.dataset.n); WD.refrescar(); };
   WD.act.triFechas = () => {
     const m = WD.modal(`<div class="row"><h2 style="flex:1">Fechas de los trimestres</h2><button class="x" data-act="cerrarModal" aria-label="Cerrar">×</button></div>
@@ -42,6 +78,7 @@
       [1, 2, 3].forEach((k) => { const t = tris().find((x) => x.n === k); const r = WD.rangoTri(k); t.inicio = r.desde; t.fin = r.hasta; });
       tris().find((x) => x.n === n).fin = hoy; const sig = tris().find((x) => x.n === n + 1); sig.inicio = man; if (sig.fin < man) sig.fin = WD.rangoTri(n + 1).hasta > man ? WD.rangoTri(n + 1).hasta : man;
       WD.triSel = null; WD.save(); WD.cerrarModal(); WD.refrescar(); WD.toast(`Trimestre ${n} cerrado. Desde mañana cuenta el trimestre ${n + 1}.`, 3500);
+      setTimeout(() => WD.resumenTrimestre(n), 300);
     };
   };
 })(window.WD);
