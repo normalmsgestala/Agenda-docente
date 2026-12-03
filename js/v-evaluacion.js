@@ -4,6 +4,7 @@
   const { esc } = WD;
   let tri = null, tab = 'calificar', alumnoSel = null, campoAct = 'todos';
   const triIdx = () => WD.state.trimestres.findIndex((t) => t.n === tri);
+  WD.evTriActual = () => tri || WD.triActual();
   const INST = { nota: 'Calificación directa', cotejo: 'Lista de cotejo (casillas)', caritas: 'Caritas (lo logró · en proceso · no lo logró)', rubrica: 'Rúbrica con caritas (4 niveles)' };
   const CARA3 = ['', '😟', '😐', '😀'], CARA3_T = ['', 'No lo logró', 'En proceso', 'Lo logró'];
   const CARA4 = ['', '😟', '😐', '🙂', '🤩'];
@@ -64,6 +65,7 @@
       ${act.instrumento !== 'nota' ? `<label class="field"><span>Criterios (uno por renglón)</span><textarea class="in" id="act-crit" style="min-height:80px">${esc((act.criterios || []).join('\n'))}</textarea></label>
 ` : ''}
       ${contextoHTML(act)}
+      ${WD.selectorPDAHTML ? `<div class="card flat" style="background:var(--surface-2);border:0">${WD.selectorPDAHTML(act)}</div>` : ''}
       ${als.length ? `<div class="row" style="gap:6px"><span class="small muted" style="flex:1">${als.filter((a) => WD.califActividad(act, a.id) !== null).length} de ${als.length} calificados</span><button class="btn sm" data-act="calTodos" data-a="${act.id}">${act.instrumento === 'nota' || !(act.criterios || []).length ? 'A los que faltan: 10' : act.instrumento === 'cotejo' ? 'A los que faltan: ✓ todo' : act.instrumento === 'caritas' ? 'A los que faltan: 😀' : 'A los que faltan: 🙂 Logrado'}</button><button class="btn sm" data-act="calNE" data-a="${act.id}">A los que faltan: NE</button></div>
         <p class="tiny muted" style="margin:-6px 0 0">Marca primero a todos y luego corrige solo a los que no. Los que ya calificaste no cambian.</p>` : ''}
       ${als.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="r">N°</th><th>Alumno</th><th>${INST[act.instrumento] || ''}</th><th class="r">Nota</th></tr></thead><tbody>${als.map((a) => filaAlumno(act, a, fotos)).join('')}</tbody></table></div>` : '<div class="empty small">Carga a tus alumnos en Mi grupo para evaluar.</div>'}
@@ -164,8 +166,10 @@
     const acts = WD.state.actividades.filter((x) => x.trimestre === T).sort((x, y) => (x.fecha || '').localeCompare(y.fecha || ''));
     return `${WD.membrete()}<h2>REPORTE INDIVIDUAL DE EVALUACIÓN · TRIMESTRE ${T}</h2>
       <div class="box"><b>Alumno(a):</b> ${esc(WD.nombreCompleto(a))} &nbsp; · &nbsp; <b>Grado y grupo:</b> ${esc(e.grado)} ${esc(e.grupo)} &nbsp; · &nbsp; <b>N° de lista:</b> ${esc(a.num || '')}</div>
-      <table><thead><tr><th>Campo formativo</th><th>Actividades</th><th>Tareas</th><th>Examen</th><th>Puntos extra</th><th>Calificación</th></tr></thead><tbody>${WD.CAMPOS.map((c) => { const x = r.porCampo[c]; return `<tr><td>${c}</td><td>${x.det.actividades ?? '—'}</td><td>${x.det.tareas ?? '—'}</td><td>${x.det.examen ?? '—'}</td><td>${x.det.extra ?? '—'}</td><td><b>${x.nota ?? '—'}</b></td></tr>`; }).join('')}
-      <tr><td colspan="5" style="text-align:right"><b>Promedio general</b></td><td><b>${r.promedio ?? '—'}</b></td></tr></tbody></table>
+      ${(() => { const pes = WD.state.trimestres.find((t) => t.n === T)?.pesos || {}; const rbs = WD.RUBROS.filter((rb) => WD.CAMPOS.some((c) => Number(pes[c]?.[rb.id]) > 0 || r.porCampo[c].det[rb.id] != null));
+        return `<table><thead><tr><th>Campo formativo</th>${rbs.map((rb) => `<th>${rb.nombre}${Number(pes[WD.CAMPOS[0]]?.[rb.id]) ? ` ${pes[WD.CAMPOS[0]][rb.id]}%` : ''}</th>`).join('')}<th>Calificación</th><th>Nivel</th></tr></thead><tbody>${WD.CAMPOS.map((c) => { const x = r.porCampo[c]; return `<tr><td>${c}</td>${rbs.map((rb) => `<td>${x.det[rb.id] ?? '—'}</td>`).join('')}<td><b>${x.nota ?? '—'}</b></td><td>${WD.nivelDe ? (WD.nivelDe(x.nota)?.t || '—') : ''}</td></tr>`; }).join('')}
+      <tr><td colspan="${rbs.length + 1}" style="text-align:right"><b>Promedio general</b></td><td><b>${r.promedio ?? '—'}</b></td><td>${WD.nivelDe ? (WD.nivelDe(r.promedio)?.t || '') : ''}</td></tr></tbody></table>`; })()}
+      ${(() => { const d = WD.detalleContenidos ? WD.detalleContenidos(id, T) : []; return d.length ? `<p style="margin:10px 0 6px;font-weight:700;font-size:10pt">Detalle por contenido</p><table><thead><tr><th>Campo</th><th>Contenido</th><th>Promedio</th><th>Nivel</th></tr></thead><tbody>${d.map((x) => `<tr><td>${WD.CAMPO_CORTO[x.campo]}</td><td>${esc(x.contenido)}</td><td>${x.nota}</td><td>${WD.nivelDe(x.nota).t}</td></tr>`).join('')}</tbody></table>` : ''; })()}
       <div class="box" style="margin-top:12px"><div class="t">Asistencia</div>Días registrados: ${as.dias} · Asistencias: ${as.A + as.R + as.S} · Faltas: ${as.F} · Retardos: ${as.R} · Justificadas: ${as.J} · Porcentaje: <b>${as.porcentaje ?? '—'}${as.porcentaje !== null ? '%' : ''}</b></div>
       ${acts.length ? `<p style="margin:10px 0 6px;font-weight:700;font-size:10pt">Actividades del trimestre</p><table><thead><tr><th>Fecha</th><th>Campo</th><th>Actividad</th><th>Nota</th></tr></thead><tbody>${acts.map((x) => { const v = WD.califActividad(x, id); return `<tr><td>${esc(x.fecha || '')}</td><td>${WD.CAMPO_CORTO[x.campo]}</td><td>${esc(x.nombre || '')}</td><td>${v === null ? '—' : WD.round1(v)}</td></tr>`; }).join('')}</tbody></table>` : ''}
       <div class="firmas"><div>${esc(WD.state.docente.nombre)}<br>Docente</div><div>${esc(a.tutor || '')}<br>Madre, padre o tutor</div><div>${esc(e.director || '')}<br>Dirección</div></div>${WD.piePagina()}`;
@@ -181,11 +185,12 @@
       const T = WD.state.trimestres[triIdx()]; const als = WD.alumnosActivos();
       const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Evaluación</h1><p class="muted">Escala de 5 a 10 · Trimestre ${tri}</p></div>
         <div class="tabs">${[1, 2, 3].map((n) => `<button class="${tri === n ? 'on' : ''}" data-act="evTri" data-n="${n}">Trimestre ${n}</button>`).join('')}</div></div>
-        <div class="row"><div class="tabs">${[['calificar', 'Por calificar'], ['grupo', 'Todo el grupo'], ['alumno', 'Por alumno'], ['actividades', 'Actividades'], ['valores', 'Valores del trimestre']].map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" data-act="evTab" data-t="${t}">${n}</button>`).join('')}</div><span style="flex:1"></span>
+        <div class="row"><div class="tabs">${[['calificar', 'Por calificar'], ['grupo', 'Todo el grupo'], ['alumno', 'Por alumno'], ['pda', 'Contenidos y PDA'], ['participacion', 'Participación'], ['riesgo', 'En riesgo'], ['actividades', 'Actividades'], ['valores', 'Valores del trimestre']].map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" data-act="evTab" data-t="${t}">${n}</button>`).join('')}</div><span style="flex:1"></span>
         <button class="btn" data-act="excelEval">${WD.icon('descargar')} Excel</button><button class="btn" data-act="imprimirGrupo">${WD.icon('imprimir')} Reporte general</button><button class="btn" data-act="reportesTodos">${WD.icon('imprimir')} Individuales</button></div>`;
       if (tab === 'valores') {
         const suma = (c) => WD.RUBROS.reduce((s, r) => s + (Number(T.pesos[c][r.id]) || 0), 0);
         return head + `<div class="card"><div class="card-h"><div class="grow"><h2>Cuánto vale cada cosa</h2><p class="small muted">Pon el porcentaje de cada rubro por campo. Si un rubro no tiene actividades en el trimestre, su valor se reparte entre los demás para que el máximo siempre sea 10.</p></div><button class="btn sm" data-act="copiarPesos">Copiar Lenguajes a todos</button></div>
+          <div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="usarPesosTiza">Usar ponderación La Tiza Digital (Trabajos 50 · Examen 40 · Participación 10 · Asistencia 0)</button></div>
           <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campo formativo</th>${WD.RUBROS.map((r) => `<th class="r">${r.nombre}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>
           ${WD.CAMPOS.map((c) => `<tr><td>${c}</td>${WD.RUBROS.map((r) => `<td class="r"><input class="in num" type="number" min="0" max="100" data-bind="trimestres.${triIdx()}.pesos.${c}.${r.id}" data-rerender value="${T.pesos[c][r.id] ?? 0}" aria-label="${r.nombre} de ${c}">%</td>`).join('')}<td class="r"><span class="pill ${suma(c) === 100 ? 'ok' : 'warn'}">${suma(c)}%</span></td></tr>`).join('')}
           </tbody></table></div>
@@ -193,6 +198,9 @@
           <p class="tiny muted" style="margin-top:6px">Las fechas sirven para que cada actividad caiga en su trimestre. Si las dejas vacías se usa el calendario SEP aproximado.</p></div>`;
       }
       if (!als.length) return head + `<div class="empty"><h3>Aún no hay alumnos</h3><a class="btn pri" href="#grupo">Ir a Mi grupo</a></div>`;
+      if (tab === 'pda') return head + WD.evTabPDA(tri, als);
+      if (tab === 'participacion') return head + WD.evTabParticipacion(tri, als);
+      if (tab === 'riesgo') return head + WD.evTabRiesgo(tri);
       if (tab === 'actividades') {
         const acts = WD.state.actividades.filter((a) => a.trimestre === tri && (campoAct === 'todos' || a.campo === campoAct)).sort((x, y) => (y.fecha || '').localeCompare(x.fecha || ''));
         return head + `<div class="row"><div class="tabs">${[['todos', 'Todos'], ...WD.CAMPOS.map((c) => [c, WD.CAMPO_CORTO[c]])].map(([c, n]) => `<button class="${campoAct === c ? 'on' : ''}" data-act="campoAct" data-c="${esc(c)}">${n}</button>`).join('')}</div><span style="flex:1"></span>
@@ -230,8 +238,8 @@
           <div class="card"><div class="label">Verde (8 a 10)</div><div style="font-size:28px;font-weight:600;color:var(--ok)" class="num">${sem.verde}</div></div>
           <div class="card"><div class="label">Amarillo (6 a 7.9)</div><div style="font-size:28px;font-weight:600;color:var(--warn)" class="num">${sem.amarillo}</div></div>
           <div class="card"><div class="label">Rojo (5 a 5.9)</div><div style="font-size:28px;font-weight:600;color:var(--bad)" class="num">${sem.rojo}</div></div></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="r">N°</th><th>Alumno</th>${WD.CAMPOS.map((c) => `<th class="r">${WD.CAMPO_CORTO[c]}</th>`).join('')}<th class="r">Promedio</th><th class="r">%</th><th class="r">Lugar</th><th class="r">Faltas</th><th>Semáforo</th></tr></thead><tbody>
-          ${filas.map(({ a, r, as }) => `<tr><td class="r">${esc(a.num || '')}</td><td><button class="link" data-act="evAlumno" data-id="${a.id}">${esc(WD.nombreLista(a))}</button></td>${WD.CAMPOS.map((c) => `<td class="r">${r.porCampo[c].nota ?? '<span class="faint">—</span>'}</td>`).join('')}<td class="r"><b>${r.promedio ?? '—'}</b></td><td class="r">${r.promedio !== null ? WD.round1(r.promedio * 10) : '—'}</td><td class="r">${lugar(r.promedio)}</td><td class="r">${as.F}</td><td>${r.promedio !== null ? `<span class="dot ${WD.semaforo(r.promedio)}"></span>` : ''}</td></tr>`).join('')}
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="r">N°</th><th>Alumno</th>${WD.CAMPOS.map((c) => `<th class="r">${WD.CAMPO_CORTO[c]}</th>`).join('')}<th class="r">Promedio</th><th>Nivel</th><th class="r">%</th><th class="r">Lugar</th><th class="r">Faltas</th><th>Semáforo</th></tr></thead><tbody>
+          ${filas.map(({ a, r, as }) => `<tr><td class="r">${esc(a.num || '')}</td><td><button class="link" data-act="evAlumno" data-id="${a.id}">${esc(WD.nombreLista(a))}</button></td>${WD.CAMPOS.map((c) => `<td class="r">${r.porCampo[c].nota ?? '<span class="faint">—</span>'}</td>`).join('')}<td class="r"><b>${r.promedio ?? '—'}</b></td><td>${WD.pillNivel ? WD.pillNivel(r.promedio) : ''}</td><td class="r">${r.promedio !== null ? WD.round1(r.promedio * 10) : '—'}</td><td class="r">${lugar(r.promedio)}</td><td class="r">${as.F}</td><td>${r.promedio !== null ? `<span class="dot ${WD.semaforo(r.promedio)}"></span>` : ''}</td></tr>`).join('')}
         </tbody></table></div>`;
     },
     after(v) { v.querySelector('#ev-al')?.addEventListener('change', (e) => { alumnoSel = e.target.value; WD.refrescar(); }); },

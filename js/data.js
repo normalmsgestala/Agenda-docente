@@ -6,9 +6,11 @@
   const CAMPOS = ['Lenguajes', 'Saberes y pensamiento científico', 'Ética, naturaleza y sociedades', 'De lo humano y lo comunitario'];
   const CAMPO_CORTO = { 'Lenguajes': 'Lenguajes', 'Saberes y pensamiento científico': 'Saberes', 'Ética, naturaleza y sociedades': 'Ética', 'De lo humano y lo comunitario': 'Humano' };
   const RUBROS = [
-    { id: 'actividades', nombre: 'Actividades' },
+    { id: 'actividades', nombre: 'Proyectos y trabajos' },
     { id: 'tareas', nombre: 'Tareas' },
     { id: 'examen', nombre: 'Examen' },
+    { id: 'participacion', nombre: 'Participación', auto: true }, // sale de la rúbrica de participación
+    { id: 'asistencia', nombre: 'Asistencia', auto: true }, // % de asistencia a base 10
     { id: 'extra', nombre: 'Puntos extra' },
   ];
   const ASIST = {
@@ -25,7 +27,9 @@
     B: { nombre: 'Caso de violencia', prefijo: 'B' },
   };
 
-  const pesosDefault = () => Object.fromEntries(CAMPOS.map((c) => [c, { actividades: 30, tareas: 30, examen: 30, extra: 10 }]));
+  // Ponderación de La Tiza Digital: trabajos 50 · examen 40 · participación 10 · asistencia 0
+  const PESOS_TIZA = { actividades: 50, tareas: 0, examen: 40, participacion: 10, asistencia: 0, extra: 0 };
+  const pesosDefault = () => Object.fromEntries(CAMPOS.map((c) => [c, { ...PESOS_TIZA }]));
 
   function blank() {
     return {
@@ -159,6 +163,12 @@
     const acts = WD.state.actividades.filter((a) => a.trimestre === trimestre && a.campo === campo);
     const det = {}; let wTot = 0, acum = 0;
     RUBROS.forEach((rb) => {
+      if (rb.auto) { // participación y asistencia no vienen de actividades
+        const v = rb.id === 'participacion' ? (WD.notaParticipacion ? WD.notaParticipacion(alumnoId, trimestre) : null) : (() => { const r = WD.rangoTri ? WD.rangoTri(trimestre) : null; const a = r ? asistAlumno(alumnoId, r.desde, r.hasta) : null; return a && a.porcentaje !== null ? a.porcentaje / 10 : null; })();
+        const w = Number(pesos ? pesos[rb.id] : 0) || 0;
+        det[rb.id] = v === null || v === undefined ? null : round1(v); if (v === null || v === undefined || !w) return;
+        wTot += w; acum += w * (v / 10); return;
+      }
       const lista = acts.filter((a) => a.rubro === rb.id);
       if (!lista.length) { det[rb.id] = null; return; }
       const vals = valoresRubro(lista); let sv = 0, s = 0;
@@ -207,7 +217,7 @@
     if (!act) {
       act = { id: uid(), sesionId: sesion.id, trimestre: WD.trimestreDe(sesion.fecha), campo: sesion.campo, rubro: 'actividades',
         nombre: sesion.titulo || `Sesión ${sesion.numero || ''}`.trim(), fecha: sesion.fecha, valor: null,
-        instrumento: sesion.instrumento === 'rubrica' ? 'rubrica' : 'cotejo', criterios: (sesion.criterios || []).slice(0, 8), calif: {} };
+        instrumento: ['rubrica', 'caritas'].includes(sesion.instrumento) ? sesion.instrumento : 'cotejo', criterios: (sesion.criterios || []).slice(0, 8), calif: {} };
       WD.state.actividades.push(act); WD.save();
     }
     return act;
@@ -242,5 +252,5 @@
     WD.save();
   }
 
-  Object.assign(WD, { CAMPOS, CAMPO_CORTO, RUBROS, ASIST, ASIST_ORDEN, TIPOS_INC, blank, nombreCompleto, nombreLista, alumnosActivos, alumno, valoresRubro, califActividad, califCampo, resumenAlumno, semaforo, asistAlumno, reporteMensual, diasConRegistro, sesionesDe, actividadDeSesion, siguienteFolio, respaldoZip, borrarTodo, cicloActual });
+  Object.assign(WD, { PESOS_TIZA, CAMPOS, CAMPO_CORTO, RUBROS, ASIST, ASIST_ORDEN, TIPOS_INC, blank, nombreCompleto, nombreLista, alumnosActivos, alumno, valoresRubro, califActividad, califCampo, resumenAlumno, semaforo, asistAlumno, reporteMensual, diasConRegistro, sesionesDe, actividadDeSesion, siguienteFolio, respaldoZip, borrarTodo, cicloActual });
 })(window.WD);
