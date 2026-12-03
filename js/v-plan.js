@@ -5,7 +5,7 @@
   let leyendo = false, abierta = null;
 
   function crearActividades(planes) {
-    planes.forEach((p) => p.sesiones.forEach((s) => { if ((s.criterios || []).length) WD.actividadDeSesion(s, p); }));
+    // Desde v51 la planeación ya no crea actividades: en Evaluación se toman sus contenidos y se califican los PDA
   }
   // Lectura en segundo plano: se puede seguir usando la app; la mascota avisa al terminar
   const ESTADO_TXT = { leyendo: '…', ok: '✓', vacio: '—', error: '✕' };

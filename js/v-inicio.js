@@ -124,6 +124,6 @@
   WD.act.evaluarSesion = (el) => {
     let ses, plan; WD.state.planeaciones.forEach((p) => p.sesiones.forEach((s) => { if (s.id === el.dataset.id) { ses = s; plan = p; } }));
     if (!WD.state.alumnos.length) { WD.toast('Primero carga a tus alumnos en Mi grupo.'); return; }
-    const act = WD.actividadDeSesion(ses, plan); WD.abrirActividad(act.id);
+    WD.cerrarDrawer && WD.cerrarDrawer(); WD.irContenido(ses.campo, WD.trimestreDe(ses.fecha));
   };
 })(window.WD);

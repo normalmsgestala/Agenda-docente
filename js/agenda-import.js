@@ -94,7 +94,7 @@ Incluye cada clase de campo formativo con su hora y las actividades fijas con ho
         WD.state.planeaciones = WD.state.planeaciones.filter((p) => p.origen !== 'agenda');
         WD.state.actividades = WD.state.actividades.filter((a) => !viejas.has(a.sesionId) || Object.keys(a.calif || {}).length);
         WD.state.planeaciones.push(...nuevas);
-        nuevas.forEach((p) => p.sesiones.forEach((s) => { if (s.criterios.length) WD.actividadDeSesion(s, p); }));
+        // (la planeación ya no crea actividades: solo aporta sus contenidos a Evaluación)
       }
       if (Object.keys(programa).length) {
         WD.state.programa = Object.assign(WD.state.programa || {}, programa);

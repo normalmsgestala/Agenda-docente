@@ -2,9 +2,12 @@
 (function (WD) {
   'use strict';
   const { esc } = WD;
-  let tri = null, tab = 'calificar', alumnoSel = null, campoAct = 'todos';
+  let tri = null, tab = 'pda', alumnoSel = null, campoAct = 'todos';
   const triIdx = () => WD.state.trimestres.findIndex((t) => t.n === tri);
   WD.evTriActual = () => tri || WD.triActual();
+  WD.evIrTab = (t, n) => { tab = t; if (n) tri = n; if (WD.ruta() === 'evaluacion') WD.refrescar(); else WD.ir('evaluacion'); };
+  // Una sola vez: quitar las actividades que la planeación creaba solas y que nunca se calificaron
+  const migrar = () => { const aj = WD.state.ajustes; if (aj.migroV51) return; const antes = WD.state.actividades.length; WD.state.actividades = WD.state.actividades.filter((a) => !a.sesionId || Object.keys(a.calif || {}).length); aj.migroV51 = true; if (WD.state.actividades.length !== antes) WD.save(); };
   const INST = { nota: 'Calificación directa', cotejo: 'Lista de cotejo (casillas)', caritas: 'Caritas (lo logró · en proceso · no lo logró)', rubrica: 'Rúbrica con caritas (4 niveles)' };
   const CARA3 = ['', '😟', '😐', '😀'], CARA3_T = ['', 'No lo logró', 'En proceso', 'Lo logró'];
   const CARA4 = ['', '😟', '😐', '🙂', '🤩'];
@@ -181,11 +184,12 @@
   WD.views.evaluacion = {
     titulo: 'Evaluación',
     render() {
+      migrar();
       tri = tri || WD.trimestreDe(WD.iso(new Date()));
       const T = WD.state.trimestres[triIdx()]; const als = WD.alumnosActivos();
       const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Evaluación</h1><p class="muted">Escala de 5 a 10 · Trimestre ${tri}</p></div>
         <div class="tabs">${[1, 2, 3].map((n) => `<button class="${tri === n ? 'on' : ''}" data-act="evTri" data-n="${n}">Trimestre ${n}</button>`).join('')}</div></div>
-        <div class="row"><div class="tabs">${[['calificar', 'Por calificar'], ['grupo', 'Todo el grupo'], ['alumno', 'Por alumno'], ['pda', 'Contenidos y PDA'], ['participacion', 'Participación'], ['riesgo', 'En riesgo'], ['actividades', 'Actividades'], ['valores', 'Valores del trimestre']].map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" data-act="evTab" data-t="${t}">${n}</button>`).join('')}</div><span style="flex:1"></span>
+        <div class="row"><div class="tabs">${[['pda', 'Por contenido y PDA'], ['calificar', 'Por calificar'], ['grupo', 'Todo el grupo'], ['alumno', 'Por alumno'], ['participacion', 'Participación'], ['riesgo', 'En riesgo'], ['actividades', 'Actividades'], ['valores', 'Valores del trimestre']].map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" data-act="evTab" data-t="${t}">${n}</button>`).join('')}</div><span style="flex:1"></span>
         <button class="btn" data-act="excelEval">${WD.icon('descargar')} Excel</button><button class="btn" data-act="imprimirGrupo">${WD.icon('imprimir')} Reporte general</button><button class="btn" data-act="reportesTodos">${WD.icon('imprimir')} Individuales</button></div>`;
       if (tab === 'valores') {
         const suma = (c) => WD.RUBROS.reduce((s, r) => s + (Number(T.pesos[c][r.id]) || 0), 0);

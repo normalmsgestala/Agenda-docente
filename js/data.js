@@ -169,7 +169,16 @@
         det[rb.id] = v === null || v === undefined ? null : round1(v); if (v === null || v === undefined || !w) return;
         wTot += w; acum += w * (v / 10); return;
       }
-      const lista = acts.filter((a) => a.rubro === rb.id);
+      let lista = acts.filter((a) => a.rubro === rb.id);
+      // Trabajos evaluados por PDA: el promedio de cada contenido (promedio de sus PDA) cuenta igual, como en el Excel
+      if (rb.id === 'actividades' && WD.notaPDA && lista.some((a) => a.pdaEval)) {
+        const cont = [...new Set(lista.filter((a) => a.pdaEval && a.pda).map((a) => a.pda.c))].map((ci) => WD.notaPDA(alumnoId, trimestre, campo, ci)).filter((x) => x !== null);
+        const otras = lista.filter((a) => !a.pdaEval); let sv = 0, s2 = 0; if (otras.length) { const vals = valoresRubro(otras); otras.forEach((a) => { const c = califActividad(a, alumnoId); if (c === null) return; sv += vals[a.id]; s2 += vals[a.id] * c; }); }
+        const partes = sv ? [...cont, s2 / sv] : cont;
+        const w = Number(pesos ? pesos[rb.id] : 0) || 0;
+        if (!partes.length) { det[rb.id] = null; return; }
+        const v = partes.reduce((t, x) => t + x, 0) / partes.length; det[rb.id] = round1(v); if (!w) return; wTot += w; acum += w * (v / 10); return;
+      }
       if (!lista.length) { det[rb.id] = null; return; }
       const vals = valoresRubro(lista); let sv = 0, s = 0;
       lista.forEach((a) => { const c = califActividad(a, alumnoId); if (c === null) return; const v = vals[a.id]; sv += v; s += v * c / 10; });

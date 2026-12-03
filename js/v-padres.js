@@ -11,7 +11,7 @@
   function periodo() {
     const ps = planes(); const hoy = WD.iso(new Date());
     if (!sel) { const actual = ps.find((p) => p.sesiones.some((s) => s.fecha <= hoy)); sel = actual ? `p:${actual.id}` : `t:${WD.triActual()}`; }
-    if (sel.startsWith('p:')) { const p = ps.find((x) => x.id === sel.slice(2)); if (p) { const ids = new Set(p.sesiones.map((s) => s.id)); return { nombre: p.nombre, sub: p.periodo || '', filtro: (a) => ids.has(a.sesionId) }; } sel = `t:${WD.triActual()}`; }
+    if (sel.startsWith('p:')) { const p = ps.find((x) => x.id === sel.slice(2)); if (p) { const fs = p.sesiones.map((s) => s.fecha).filter(Boolean).sort(); const d = fs[0], h = fs[fs.length - 1]; const ids = new Set(p.sesiones.map((s) => s.id)); return { nombre: p.nombre, sub: p.periodo || '', filtro: (a) => ids.has(a.sesionId) || (!!a.fecha && a.fecha >= d && a.fecha <= h) }; } sel = `t:${WD.triActual()}`; }
     const n = Number(sel.slice(2)); return { nombre: `Trimestre ${n}`, sub: '', filtro: (a) => a.trimestre === n };
   }
   // Actividades evaluadas del periodo que ya debieron entregarse (hasta hoy)
