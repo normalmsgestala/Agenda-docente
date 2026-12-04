@@ -256,6 +256,20 @@
     if (!r.ok) throw new Error('Drive no actualizó el saldo (' + r.status + ').');
     return id;
   }
+  /* Guías en PDF (planeación, libreta, presentaciones): pueden pesar decenas de MB, se suben por partes (resumable) */
+  async function subirGuia(nombre, blob) {
+    if (estado.modo !== 'google') return null;
+    await asegurarCarpeta();
+    let dir = (await buscar(`name='Guías' and '${carpetaId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`))[0]?.id;
+    if (!dir) { const r = await api(`${DRIVE}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Guías', mimeType: 'application/vnd.google-apps.folder', parents: [carpetaId] }) }); dir = (await r.json()).id; }
+    const ini = await api(`${UP}/files?uploadType=resumable&fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/pdf', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify({ name: nombre, parents: [dir] }) });
+    const url = ini.ok && ini.headers.get('Location');
+    if (!url) return blob.size < 5e6 ? crearArchivo({ name: nombre, parents: [dir] }, blob, 'application/pdf') : null;
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: blob });
+    if (!r.ok) throw new Error('Drive no recibió la guía (' + r.status + ').');
+    return (await r.json()).id;
+  }
+  async function bajarArchivo(id) { if (estado.modo !== 'google' || !id) return null; const r = await api(`${DRIVE}/files/${id}?alt=media`); return r.ok ? r.blob() : null; }
   async function borrarArchivo(id) { if (estado.modo !== 'google' || !id) return; await api(`${DRIVE}/files/${id}`, { method: 'DELETE' }); }
 
   WD.onSave((opts) => {
@@ -265,5 +279,5 @@
   });
   window.addEventListener('online', () => { if (estado.modo === 'google' && estado.sync === 'pendiente') subir(); });
 
-  WD.google = { configurado, iniciarSesion, restaurarSesion, cerrarSesion, enviarCorreo, subirFoto, estado, onCambio: (f) => cbs.add(f), subir, publicar, borrarArchivo };
+  WD.google = { configurado, iniciarSesion, restaurarSesion, cerrarSesion, enviarCorreo, subirFoto, estado, onCambio: (f) => cbs.add(f), subir, publicar, borrarArchivo, subirGuia, bajarArchivo };
 })(window.WD);

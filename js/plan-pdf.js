@@ -80,9 +80,11 @@
 
   // Un solo paso para cualquier PDF que se lee sin IA: planeación del día o libreta modelo
   WD.leerPDFsinIA = async (file, avance) => {
-    const filas = await WD.pdfFilas(file, 400, avance);
-    if (WD.esPlanDia(filas)) return planDia(filas, file);
-    return WD.planDeLibreta ? WD.planDeLibreta(filas.map((pg) => pg.map((r) => r.txt)), file) : null;
+    const filas = await WD.pdfFilas(file, 2000, avance);
+    // además se guarda completo como guía (para abrir las páginas de cada día)
+    let guia = null; try { guia = WD.guardarGuia ? await WD.guardarGuia(file, filas) : null; } catch (e) { console.warn('Guía no guardada', e); }
+    const planes = WD.esPlanDia(filas) ? planDia(filas, file) : WD.planDeLibreta ? WD.planDeLibreta(filas.map((pg) => pg.map((r) => r.txt)), file) : null;
+    const out = planes || []; out.guia = guia; return out;
   };
   WD.leerPlanDiaPDF = async (file, avance) => { const filas = await WD.pdfFilas(file, 400, avance); return WD.esPlanDia(filas) ? planDia(filas, file) : null; };
   const planDia = (filas, file) => {

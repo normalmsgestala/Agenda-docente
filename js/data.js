@@ -37,7 +37,7 @@
       actualizado: 0,
       docente: { nombre: '', correo: '' },
       escuela: { nombre: '', cct: '', turno: 'Matutino', zona: '', sector: '', region: '', municipio: '', entidad: '', direccion: '', correo: '', telefono: '', director: '', ciclo: cicloActual(), grado: '', grupo: '', fase: '', logoIzq: '', logoDer: '' },
-      alumnos: [],
+      alumnos: [], guias: [],
       asistencia: {},
       horario: { bloques: [
         { id: uid(), inicio: '08:00', fin: '08:50', tipo: 'clase' }, { id: uid(), inicio: '08:50', fin: '09:40', tipo: 'clase' },

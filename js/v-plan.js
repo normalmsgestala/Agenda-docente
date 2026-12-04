@@ -25,6 +25,10 @@
       WD.state.planeaciones.forEach((x) => { if (x.origen === 'libreta' || x.origen === 'plandia') x.sesiones = x.sesiones.filter((s) => s.fecha < p.desde || s.fecha > p.hasta); });
       WD.state.planeaciones = WD.state.planeaciones.filter((x) => x.sesiones.length || !(x.origen === 'libreta' || x.origen === 'plandia'));
     });
+    // Y una libreta no duplica días que ya trae la planeación completa
+    const pd = WD.state.planeaciones.filter((x) => x.origen === 'plandia' && x.desde);
+    planes.filter((p) => p.origen === 'libreta').forEach((p) => { p.sesiones = p.sesiones.filter((s) => !pd.some((x) => s.fecha >= x.desde && s.fecha <= x.hasta)); });
+    planes = planes.filter((p) => p.origen !== 'libreta' || p.sesiones.length);
     WD.state.planeaciones.push(...planes); WD.save();
   }
   async function subirVarios(files) {
@@ -32,10 +36,10 @@
     let ok = 0, ses = 0; const malos = [];
     for (const f of files) {
       try { const pl = /\.pdf$/i.test(f.name) && WD.leerPDFsinIA ? await WD.leerPDFsinIA(f) : /\.docx$/i.test(f.name) ? await WD.leerPlaneacionDocx(f) : null;
-        if (pl && pl.length) { guardarPlanes(pl); ok++; ses += pl.reduce((k, p) => k + p.sesiones.length, 0); } else malos.push(f.name); } catch (e) { console.warn(e); malos.push(f.name); }
+        if (pl && pl.length) { guardarPlanes(pl); ok++; ses += pl.reduce((k, p) => k + p.sesiones.length, 0); } else if (pl && pl.guia) ok++; else malos.push(f.name); } catch (e) { console.warn(e); malos.push(f.name); }
     }
     WD.refrescar();
-    WD.petDecir(`Leí ${ok} archivo${ok === 1 ? '' : 's'} sin IA: ${ses} sesiones con su contenido. Ya aparecen en Inicio y sus PDA en Evaluación.${malos.length ? ` No pude leer: ${malos.join(', ')} (súbelos de uno en uno).` : ''}`, 'evaluacion');
+    WD.petDecir(`Leí ${ok} archivo${ok === 1 ? '' : 's'} sin IA: ${ses} sesiones con su contenido; las guías (planeación, libreta, presentaciones) ya se abren por día. Ya aparecen en Inicio y sus PDA en Evaluación.${malos.length ? ` No pude leer: ${malos.join(', ')} (súbelos de uno en uno).` : ''}`, 'evaluacion');
   }
   async function subir(file) {
     // Libreta modelo en PDF (fecha, campo, contenido y proyecto por página): se lee directo, sin IA
@@ -43,6 +47,11 @@
       try {
         WD.toast('Revisando el PDF…', 2500);
         const planes = await WD.leerPDFsinIA(file, (p, n) => WD.toast(`Leyendo tu planeación sin IA… página ${p} de ${n}`, 2500));
+        if (planes && !planes.length && planes.guia) {
+          WD.refrescar(); const g = planes.guia;
+          WD.petDecir(`Guardé «${file.name}» como ${WD.TIPOS_GUIA[g.tipo].toLowerCase()}: ${Object.keys(g.dias).length} días (${g.paginas} páginas). En Inicio ya puedes abrir la de cada día.`, 'inicio');
+          return;
+        }
         if (planes && planes.length) {
           guardarPlanes(planes); WD.refrescar();
           const p = planes[0]; const cont = new Set(p.sesiones.flatMap((s) => (s.contenidos && s.contenidos.length ? s.contenidos : [s.contenido]).map((c) => s.campo + c))).size;
@@ -142,6 +151,7 @@
         <div class="stack" style="justify-items:start">${leyendo ? `<div class="stack" style="gap:6px"><div class="row"><span class="small">Leyendo “${esc(leyendo.nombre)}” · <b id="pl-seg">${Math.round((Date.now() - leyendo.t0) / 1000)} s</b></span></div><div class="row" id="pl-avance"></div><span class="tiny muted">Puedes seguir usando la app; te aviso al terminar.</span></div>` : `<button class="btn pri" data-act="subirPlan">${WD.icon('subir')} Elegir archivo</button>`}
           ${ps.some((p) => p.ejemplo) || leyendo ? '' : `<button class="btn ghost sm" data-act="planEjemplo">Ver un ejemplo en esta semana</button>`}</div>
         <input type="file" id="in-plan" accept=".pdf,.docx,application/pdf" multiple hidden></div></div>
+      ${WD.listaGuiasHTML ? WD.listaGuiasHTML() : ''}
       ${ps.length ? `<div class="stack">${ps.map((p) => { const f = p.sesiones.map((s) => s.fecha).sort(); const porCampo = WD.CAMPOS.map((c) => [c, p.sesiones.filter((s) => s.campo === c).length]).filter((x) => x[1]); return `<div class="card">
           <div class="card-h"><div class="grow"><h3>${esc(p.nombre)} ${p.ejemplo ? '<span class="pill warn">ejemplo</span>' : ''}</h3><div class="small muted">${esc(p.periodo || '')} · ${p.sesiones.length} sesiones · ${f.length ? `${esc(f[0])} a ${esc(f[f.length - 1])}` : ''}</div></div>
             <div class="row">${porCampo.map(([c, n]) => `<span class="pill">${WD.CAMPO_CORTO[c]} ${n}</span>`).join('')}</div>

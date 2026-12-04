@@ -500,3 +500,14 @@ body.expo-on .pet { display: none; }
 .pda-t { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-align: left; margin-bottom: 4px; color: var(--ink); }
 .pda-cal { appearance: none; -webkit-appearance: none; width: 52px; height: 34px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); text-align: center; text-align-last: center; font-size: 15px; font-weight: 600; cursor: pointer; }
 .pda-cal.ne { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--bad); border-color: var(--bad); }
+/* Guías del día (planeación, libreta, presentación) */
+.guia-dia { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.visor { position: fixed; inset: 0; z-index: 200; background: #111; color: #eee; display: grid; grid-template-rows: auto 1fr; outline: none; }
+.visor-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #1b1b1b; flex-wrap: wrap; }
+.visor-bar .btn { background: #2a2a2a; color: #eee; border-color: #3a3a3a; }
+.visor-hoja { position: relative; display: grid; place-items: center; overflow: hidden; min-height: 0; }
+.visor-hoja canvas { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.5); }
+.visor-flecha { position: absolute; top: 0; bottom: 0; width: 18%; max-width: 120px; border: 0; background: transparent; color: rgba(255,255,255,.55); font-size: 48px; cursor: pointer; }
+.visor-flecha:first-child { left: 0; } .visor-flecha:last-child { right: 0; }
+.visor-flecha:hover { color: #fff; background: rgba(255,255,255,.04); }
+.visor.lleno .visor-bar { opacity: .15; transition: opacity .2s; } .visor.lleno .visor-bar:hover { opacity: 1; }
