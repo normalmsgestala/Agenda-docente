@@ -122,6 +122,7 @@
      De la planeación solo se toma el CONTENIDO de cada sesión; en Evaluación aparecen sus PDA y eso es lo que se califica. */
   const CP = () => { if (!WD.state.contPDA || typeof WD.state.contPDA !== 'object') WD.state.contPDA = {}; return WD.state.contPDA; };
   const cpTri = (tri, campo) => { const t = (CP()[tri] = CP()[tri] || {}); return (t[campo] = t[campo] || { extra: [], quitados: [] }); };
+  WD.cpTri = cpTri;
   WD.buscarContenido = (campo, texto, pdas) => {
     const cs = contenidos(campo); if (!cs.length || !texto) return null; const t = palabras(texto);
     let mejor = -1, ms = 0; cs.forEach((c, ci) => { const x = parecido(t, palabras(c.c)); if (x > ms) { ms = x; mejor = ci; } });

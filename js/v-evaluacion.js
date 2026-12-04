@@ -187,7 +187,7 @@
       migrar();
       tri = tri || WD.trimestreDe(WD.iso(new Date()));
       const T = WD.state.trimestres[triIdx()]; const als = WD.alumnosActivos();
-      const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Evaluación</h1><p class="muted">Escala de 5 a 10 · Trimestre ${tri}</p></div>
+      const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Evaluación</h1><p class="muted">Escala de 5 a 10 · Trimestre ${tri}</p></div><button class="btn sm" data-act="importarTiza" title="Excel «Evaluación trimestral»: asistencia y calificaciones">${WD.icon('subir')} Importar Excel</button><input type="file" id="in-tiza" accept=".xlsx" hidden>
         <div class="tabs">${[1, 2, 3].map((n) => `<button class="${tri === n ? 'on' : ''}" data-act="evTri" data-n="${n}">Trimestre ${n}</button>`).join('')}</div></div>
         <div class="row"><div class="tabs">${[['pda', 'Por contenido y PDA'], ['calificar', 'Por calificar'], ['grupo', 'Todo el grupo'], ['alumno', 'Por alumno'], ['participacion', 'Participación'], ['riesgo', 'En riesgo'], ['actividades', 'Actividades'], ['valores', 'Valores del trimestre']].map(([t, n]) => `<button class="${tab === t ? 'on' : ''}" data-act="evTab" data-t="${t}">${n}</button>`).join('')}</div><span style="flex:1"></span>
         <button class="btn" data-act="excelEval">${WD.icon('descargar')} Excel</button><button class="btn" data-act="imprimirGrupo">${WD.icon('imprimir')} Reporte general</button><button class="btn" data-act="reportesTodos">${WD.icon('imprimir')} Individuales</button></div>`;

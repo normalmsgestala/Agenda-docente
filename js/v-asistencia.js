@@ -41,7 +41,7 @@
     render() {
       const hoy = new Date(); fecha = fecha || iso(hoy); mes = mes || `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}`;
       const als = WD.alumnosActivos();
-      const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Asistencia</h1><p class="muted">Un toque para cambiar el estado. Todos empiezan con asistencia.</p></div>
+      const head = `<div class="row"><div style="flex:1;min-width:0"><h1>Asistencia</h1><p class="muted">Un toque para cambiar el estado. Todos empiezan con asistencia.</p></div><button class="btn sm" data-act="importarTiza" title="Excel «Evaluación trimestral»: asistencia y calificaciones">${WD.icon('subir')} Importar Excel</button><input type="file" id="in-tiza" accept=".xlsx" hidden>
         <div class="tabs" role="tablist">${[['lista', 'Pasar lista'], ['alumnos', 'Por alumno'], ['mes', 'Reporte mensual']].map(([t, n]) => `<button role="tab" aria-selected="${tab === t}" class="${tab === t ? 'on' : ''}" data-act="asistTab" data-t="${t}">${n}</button>`).join('')}</div></div>
         <div class="legend">${WD.ASIST_ORDEN.map((k) => `<span><b class="num">${k}</b> ${WD.ASIST[k].nombre}</span>`).join('')}</div>`;
       if (!als.length) return head + `<div class="empty"><h3>Aún no hay alumnos</h3><a class="btn pri" href="#grupo">Ir a Mi grupo</a></div>`;

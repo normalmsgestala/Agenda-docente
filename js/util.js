@@ -111,6 +111,25 @@
   }
 
   /* ---------- Excel .xlsx / .csv (lectura de la primera hoja) ---------- */
+  // Todas las hojas de un .xlsx: { 'NOMBRE DE LA HOJA': filas } (solo valores; las fórmulas traen su último resultado)
+  async function readSheets(file) {
+    const z = await unzip(await file.arrayBuffer()); const parser = new DOMParser(); const xml = (k) => parser.parseFromString(dec.decode(z[k]), 'application/xml');
+    const shared = []; if (z['xl/sharedStrings.xml']) xml('xl/sharedStrings.xml').querySelectorAll('si').forEach((si) => shared.push(Array.from(si.getElementsByTagName('t')).map((t) => t.textContent).join('')));
+    const rels = {}; if (z['xl/_rels/workbook.xml.rels']) xml('xl/_rels/workbook.xml.rels').querySelectorAll('Relationship').forEach((r) => { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const out = {};
+    xml('xl/workbook.xml').querySelectorAll('sheet').forEach((sh) => {
+      const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); let t = rels[rid] || ''; t = t.replace(/^\//, ''); const path = t.startsWith('xl/') ? t : 'xl/' + t;
+      if (!z[path]) return; const rows = [];
+      xml(path).querySelectorAll('sheetData > row').forEach((r) => {
+        const ri = Number(r.getAttribute('r')) - 1; const row = [];
+        r.querySelectorAll('c').forEach((c) => { const ref = c.getAttribute('r') || ''; let ci = 0; for (const ch of ref.replace(/\d+/g, '')) ci = ci * 26 + (ch.charCodeAt(0) - 64); ci -= 1;
+          const ty = c.getAttribute('t'); const v = c.querySelector('v'); row[ci] = ty === 's' ? shared[Number(v?.textContent)] ?? '' : ty === 'inlineStr' ? Array.from(c.getElementsByTagName('t')).map((x) => x.textContent).join('') : v ? v.textContent : ''; });
+        rows[ri] = row;
+      });
+      out[sh.getAttribute('name')] = Array.from(rows, (r) => Array.from(r || [], (x) => x ?? ''));
+    });
+    return out;
+  }
   async function readSheet(file) {
     const buf = await file.arrayBuffer();
     if (/\.csv$/i.test(file.name)) return parseCSV(dec.decode(buf));
@@ -209,5 +228,5 @@
     async keys() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); } catch (e) { return []; } },
   };
 
-  Object.assign(WD, { esc, uid, pad, iso, parseISO, DIAS, MESES, fechaLarga, lunesDe, addDays, norm, round1, zipFiles, unzip, xlsxBlob, readSheet, parseCSV, excelDate, docxText, download, fileToDataURL, shrinkImage, kv, crc32 });
+  Object.assign(WD, { esc, uid, pad, iso, parseISO, DIAS, MESES, fechaLarga, lunesDe, addDays, norm, round1, zipFiles, unzip, xlsxBlob, readSheet, readSheets, parseCSV, excelDate, docxText, download, fileToDataURL, shrinkImage, kv, crc32 });
 })(window.WD = window.WD || {});
