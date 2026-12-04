@@ -12,7 +12,7 @@
     const revisarVersion = async () => {
       if (document.hidden || !navigator.onLine || document.getElementById('aviso-version')) return;
       try { const t = await (await fetch(`config.js?ts=${Date.now()}`, { cache: 'no-store' })).text(); const v = (t.match(/VERSION\s*=\s*'([^']+)'/) || [])[1];
-        if (v && v !== WD.VERSION) { const d = document.createElement('div'); d.id = 'aviso-version'; d.className = 'aviso-version'; d.innerHTML = '<span>Hay una versión nueva de Web Docente.</span><button class="btn sm pri">Actualizar</button>'; d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d); }
+        if (v && v !== WD.VERSION) { const d = document.createElement('div'); d.id = 'aviso-version'; d.className = 'aviso-version'; d.innerHTML = '<span>Hay una versión nueva de Web Docente.</span><button class="btn sm pri">Actualizar</button>'; d.querySelector('button').onclick = async () => { try { (await navigator.serviceWorker?.getRegistrations?.() || []).forEach((r) => r.unregister()); (await caches.keys()).forEach((k) => caches.delete(k)); } catch (_) {} location.replace(location.pathname + '?v=' + Date.now() + location.hash); }; document.body.appendChild(d); }
       } catch (_) {}
     };
     setInterval(revisarVersion, 10 * 60 * 1000); document.addEventListener('visibilitychange', revisarVersion); setTimeout(revisarVersion, 15000);
