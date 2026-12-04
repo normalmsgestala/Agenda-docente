@@ -94,14 +94,15 @@
     if (!ses) return;
     const bloque = (t, v) => v ? `<div class="stack"><div class="label">${t}</div><div class="prose">${esc(v)}</div></div>` : '';
     WD.abrirDrawer(ses.titulo || ses.proyecto || 'Sesión', `
-      <div class="row"><span class="pill acc">${esc(WD.CAMPO_CORTO[ses.campo])}</span>${ses.faseProyecto ? `<span class="pill">${esc(ses.faseProyecto)}</span>` : ''}${ses.paginas ? `<span class="pill">Págs. ${esc(ses.paginas)}</span>` : ''}${ses.pda ? `<span class="pill">${esc(ses.pda)}</span>` : ''}</div>
+      <div class="row"><span class="pill acc">${esc(WD.CAMPO_CORTO[ses.campo])}</span>${ses.faseProyecto ? `<span class="pill">${esc(ses.faseProyecto)}</span>` : ''}${ses.sesionN ? `<span class="pill">Sesión ${esc(ses.sesionN.replace('/', ' de '))}</span>` : ''}${ses.hora ? `<span class="pill">${esc(WD.horaSesion ? WD.horaSesion(ses) : ses.hora)}</span>` : ''}${ses.paginas && ses.paginas.length < 40 ? `<span class="pill">Págs. ${esc(ses.paginas)}</span>` : ''}${ses.pda && !(ses.pdaTexto || []).length ? `<span class="pill">${esc(ses.pda)}</span>` : ''}</div>
       <button class="btn pri" data-act="exposicion" data-id="${ses.id}" style="justify-self:start">${WD.icon('proyector')} Exposición para los alumnos</button>
       ${ses.proyecto ? `<p class="small muted">Proyecto: ${esc(ses.proyecto)} · ${esc(plan.nombre)}</p>` : ''}
       ${ses.detalle === false ? `<div id="ses-detalle" class="row"><span class="spinner"></span><span class="small muted">Leyendo inicio, desarrollo y cierre de esta sesión…</span></div>` : ''}
+      ${bloque('Contenido', (ses.contenidos && ses.contenidos.length ? ses.contenidos : [ses.contenido]).filter(Boolean).join('\n'))}
       ${bloque('Inicio', ses.inicio)}${bloque('Desarrollo', ses.desarrollo)}${bloque('Cierre', ses.cierre)}
-      ${bloque('Recursos', ses.recursos)}${bloque('Evidencias', ses.evidencias)}${bloque('Ajustes razonables', ses.ajustes)}
-      <div class="card flat" style="background:var(--surface-2);border:0"><div class="stack"><div class="label">Qué se evalúa hoy · ${ses.instrumento === 'rubrica' ? 'Rúbrica' : 'Lista de cotejo'}</div>
-        ${(ses.criterios || []).length ? `<ul class="small" style="margin:0;padding-left:18px">${ses.criterios.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p class="small muted">Esta sesión no trae criterios.</p>'}
+      ${bloque('Producto del proyecto', ses.producto)}${bloque('Recursos', ses.recursos)}${ses.paginas && ses.paginas.length >= 40 ? bloque('Libros y páginas', ses.paginas) : ''}${bloque('Evaluación formativa', ses.evidencias)}${bloque('Ajustes razonables', ses.ajustes)}${bloque('Tarea del día', ses.tarea)}
+      <div class="card flat" style="background:var(--surface-2);border:0"><div class="stack"><div class="label">Qué se evalúa · ${esc(ses.instrumentoNombre || (ses.instrumento === 'rubrica' ? 'Rúbrica' : 'Lista de cotejo'))}</div>
+        ${(ses.pdaTexto || []).length ? `<ul class="small" style="margin:0;padding-left:18px">${ses.pdaTexto.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : (ses.criterios || []).length ? `<ul class="small" style="margin:0;padding-left:18px">${ses.criterios.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p class="small muted">Se califica por los PDA de su contenido en Evaluación.</p>'}
         <button class="btn pri" data-act="evaluarSesion" data-id="${ses.id}" style="justify-self:start">Evaluar con mi grupo</button></div></div>`,
       null, `${esc(WD.fechaLarga(ses.fecha))}`);
     if (ses.detalle === false) cargarDetalle(ses, plan, el);

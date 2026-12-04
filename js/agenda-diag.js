@@ -36,12 +36,29 @@
     });
     return out;
   }
-  // Texto de todas las páginas de un PDF, en renglones (para leer planeaciones sin IA)
-  WD.pdfRenglones = async (file, maxPag = 400) => {
-    const lib = await cargar(); const [tarea, doc] = await abrir(lib, new Uint8Array(await file.arrayBuffer())); const out = [];
-    for (let p = 1; p <= Math.min(doc.numPages, maxPag); p++) { const pg = await doc.getPage(p); out.push(await renglones(pg)); pg.cleanup(); }
+  // Renglones con sus bloques de texto separados por columna: [{y, txt, ch:[{x, s}]}]
+  // Las piezas pegadas (p. ej. las ligaduras «fi») se unen sin espacio; las separadas por mucho, en otro bloque.
+  const UNIR = 14;
+  async function filasConX(page) {
+    const tc = await page.getTextContent(); const filas = [];
+    tc.items.forEach((it) => { const s = it.str || ''; if (!s.trim()) return; const x = it.transform[4], y = it.transform[5];
+      let f = filas.find((r) => Math.abs(r.y - y) < 3); if (!f) filas.push((f = { y, items: [] })); f.items.push({ x, s, w: it.width || 0 }); });
+    return filas.sort((a, b) => b.y - a.y).map((f) => {
+      const ch = []; let fin = -1e9;
+      f.items.sort((a, b) => a.x - b.x).forEach((i) => { const gap = i.x - fin; const u = ch[ch.length - 1];
+        if (u && gap < UNIR) u.s += (gap > 1 || /\s$/.test(u.s) || /^\s/.test(i.s) ? ' ' : '') + i.s; else ch.push({ x: i.x, s: i.s });
+        fin = i.x + i.w; });
+      ch.forEach((c) => { c.s = c.s.replace(/\s+/g, ' ').trim(); });
+      return { y: f.y, ch, txt: ch.map((c) => c.s).join(' ').trim() };
+    });
+  }
+  WD.pdfFilas = async (file, maxPag = 400, avance) => {
+    const lib = await cargar(); const [tarea, doc] = await abrir(lib, new Uint8Array(await file.arrayBuffer())); const out = []; const n = Math.min(doc.numPages, maxPag);
+    for (let p = 1; p <= n; p++) { const pg = await doc.getPage(p); out.push(await filasConX(pg)); pg.cleanup(); if (avance && p % 10 === 0) avance(p, n); }
     try { await tarea.destroy(); } catch (_) {} return out;
   };
+  // Texto de todas las páginas de un PDF, en renglones (para leer planeaciones sin IA)
+  WD.pdfRenglones = async (file, maxPag = 400) => (await WD.pdfFilas(file, maxPag)).map((pg) => pg.map((r) => r.txt));
   WD.leerDiagnosticoAgenda = async (file, avance = () => {}) => {
     const lib = await cargar();
     const [tarea, doc] = await abrir(lib, new Uint8Array(await file.arrayBuffer()));

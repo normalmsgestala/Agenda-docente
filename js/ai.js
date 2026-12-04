@@ -172,8 +172,9 @@ Resume cada parte en viñetas cortas separadas por saltos de línea (máximo 4),
   }
   /* ---------- apunte para el cuaderno (exposición a los alumnos) ---------- */
   async function apunteSesion(s, grado) {
-    const txt = [`Campo formativo: ${s.campo}`, `Proyecto: ${s.proyecto}`, `Fase: ${s.faseProyecto || ''}`, s.contenido ? `Contenido: ${s.contenido}` : '', (s.pdaTexto || []).length ? `PDA: ${s.pdaTexto.join(' | ')}` : `PDA: ${s.pda || ''}`,
+    let txt = [`Campo formativo: ${s.campo}`, `Proyecto: ${s.proyecto}`, `Fase: ${s.faseProyecto || ''}`, s.contenido ? `Contenido: ${s.contenido}` : '', (s.pdaTexto || []).length ? `PDA: ${s.pdaTexto.join(' | ')}` : `PDA: ${s.pda || ''}`,
       s.pregunta ? `Pregunta detonadora: ${s.pregunta}` : '', `Inicio: ${s.inicio || ''}`, `Desarrollo: ${s.desarrollo || ''}`, `Cierre: ${s.cierre || ''}`, s.tarea && s.tarea !== '—' ? `Tarea: ${s.tarea}` : ''].filter(Boolean).join('\n');
+    const txt0 = txt; txt = anonimizar(txt0).texto; // nunca se mandan nombres de alumnos
     const out = await generar([{ text: `Eres docente de ${grado || 'primaria'} en México. Con la sesión de abajo, prepara lo que se proyecta a los alumnos para que lo copien en su libreta en vez de escribirlo en el pizarrón.
 Lenguaje claro para niños de esa edad, frases cortas, sin tecnicismos, sin nombres de alumnos ni instrucciones para el docente.
 Devuelve JSON {"titulo":"título corto para la libreta","aprenderemos":"una frase: hoy aprenderemos a… (PDA en palabras de niño)","ideas":["3 a 5 ideas clave o conceptos para copiar, cada una de máximo 20 palabras"],"actividad":"qué harán en la libreta o el libro, en una o dos frases","preguntas":["1 a 3 preguntas para responder en la libreta"]}

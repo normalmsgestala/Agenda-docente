@@ -28,8 +28,9 @@
     Object.values(porP).forEach((xs) => xs.sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((s, i) => { s.sesionN = `${i + 1}/${xs.length}`; }));
     return ses.sort((a, b) => a.fecha.localeCompare(b.fecha) || WD.CAMPOS.indexOf(a.campo) - WD.CAMPOS.indexOf(b.campo));
   };
-  WD.leerLibretaPDF = async (file) => {
-    const pags = await WD.pdfRenglones(file); if (!WD.esLibreta(pags)) return null;
+  WD.leerLibretaPDF = async (file) => WD.planDeLibreta(await WD.pdfRenglones(file), file);
+  WD.planDeLibreta = (pags, file) => {
+    if (!WD.esLibreta(pags)) return null;
     const ses = WD.sesionesDeLibreta(pags); if (!ses.length) return null;
     const fs = ses.map((s) => s.fecha); const corta = (f) => WD.parseISO(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
     const nombre = (file.name.replace(/\.pdf$/i, '').replace(/libreta modelo\s*-\s*/i, '').replace(/\(mes completo\)/i, '').trim()) || 'Planeación';

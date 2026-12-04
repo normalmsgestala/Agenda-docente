@@ -20,13 +20,18 @@
     const viejas = new Set(WD.state.planeaciones.filter(igual).flatMap((x) => x.sesiones.map((s) => s.id)));
     WD.state.planeaciones = WD.state.planeaciones.filter((x) => !igual(x));
     WD.state.actividades = WD.state.actividades.filter((a) => !viejas.has(a.sesionId) || Object.keys(a.calif || {}).length);
+    // La planeación completa (por día) sustituye a las libretas del mismo periodo, para no repetir sesiones
+    planes.filter((p) => p.origen === 'plandia' && p.desde).forEach((p) => {
+      WD.state.planeaciones.forEach((x) => { if (x.origen === 'libreta' || x.origen === 'plandia') x.sesiones = x.sesiones.filter((s) => s.fecha < p.desde || s.fecha > p.hasta); });
+      WD.state.planeaciones = WD.state.planeaciones.filter((x) => x.sesiones.length || !(x.origen === 'libreta' || x.origen === 'plandia'));
+    });
     WD.state.planeaciones.push(...planes); WD.save();
   }
   async function subirVarios(files) {
     if (files.length === 1) return subir(files[0]);
     let ok = 0, ses = 0; const malos = [];
     for (const f of files) {
-      try { const pl = /\.pdf$/i.test(f.name) && WD.leerLibretaPDF ? await WD.leerLibretaPDF(f) : /\.docx$/i.test(f.name) ? await WD.leerPlaneacionDocx(f) : null;
+      try { const pl = /\.pdf$/i.test(f.name) && WD.leerPDFsinIA ? await WD.leerPDFsinIA(f) : /\.docx$/i.test(f.name) ? await WD.leerPlaneacionDocx(f) : null;
         if (pl && pl.length) { guardarPlanes(pl); ok++; ses += pl.reduce((k, p) => k + p.sesiones.length, 0); } else malos.push(f.name); } catch (e) { console.warn(e); malos.push(f.name); }
     }
     WD.refrescar();
@@ -34,13 +39,18 @@
   }
   async function subir(file) {
     // Libreta modelo en PDF (fecha, campo, contenido y proyecto por página): se lee directo, sin IA
-    if (/\.pdf$/i.test(file.name) && WD.leerLibretaPDF) {
+    if (/\.pdf$/i.test(file.name) && WD.leerPDFsinIA) {
       try {
         WD.toast('Revisando el PDF…', 2500);
-        const planes = await WD.leerLibretaPDF(file);
+        const planes = await WD.leerPDFsinIA(file, (p, n) => WD.toast(`Leyendo tu planeación sin IA… página ${p} de ${n}`, 2500));
         if (planes && planes.length) {
           guardarPlanes(planes); WD.refrescar();
-          const p = planes[0]; const cont = new Set(p.sesiones.map((s) => s.campo + s.contenido)).size;
+          const p = planes[0]; const cont = new Set(p.sesiones.flatMap((s) => (s.contenidos && s.contenidos.length ? s.contenidos : [s.contenido]).map((c) => s.campo + c))).size;
+          if (p.origen === 'plandia') {
+            const dias = new Set(p.sesiones.map((s) => s.fecha)).size; const proy = new Set(p.sesiones.map((s) => s.campo + s.numero)).size;
+            WD.petDecir(`¡Listo! Leí «${file.name}» sin IA: ${dias} días, ${p.sesiones.length} sesiones de ${proy} proyectos (${p.periodo.toLowerCase()}), con su hora, inicio, desarrollo, cierre y tarea. En Evaluación › Por contenido y PDA están sus ${cont} contenidos con los PDA de tu planeación.`, 'inicio');
+            return;
+          }
           WD.petDecir(`¡Listo! Leí «${file.name}» sin IA: ${p.sesiones.length} sesiones (${p.periodo.toLowerCase()}) con ${cont} contenidos. En Evaluación › Por contenido y PDA ya están sus PDA para calificar.`, 'evaluacion');
           return;
         }
@@ -136,7 +146,7 @@
           <div class="card-h"><div class="grow"><h3>${esc(p.nombre)} ${p.ejemplo ? '<span class="pill warn">ejemplo</span>' : ''}</h3><div class="small muted">${esc(p.periodo || '')} · ${p.sesiones.length} sesiones · ${f.length ? `${esc(f[0])} a ${esc(f[f.length - 1])}` : ''}</div></div>
             <div class="row">${porCampo.map(([c, n]) => `<span class="pill">${WD.CAMPO_CORTO[c]} ${n}</span>`).join('')}</div>
             <button class="btn sm" data-act="verPlan" data-id="${p.id}">${abierta === p.id ? 'Ocultar' : 'Ver sesiones'}</button><button class="btn sm ghost danger" data-act="borrarPlan" data-id="${p.id}">Quitar</button></div>
-          ${abierta === p.id ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Campo</th><th>Sesión</th><th>Evalúa con</th><th class="r">Criterios</th></tr></thead><tbody>${p.sesiones.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map((s) => `<tr><td class="num">${esc(WD.fechaLarga(s.fecha))}</td><td>${WD.CAMPO_CORTO[s.campo]}</td><td style="white-space:normal"><button class="link" data-act="verSesion" data-id="${s.id}">${esc(s.titulo || s.proyecto)}</button></td><td>${s.instrumento === 'rubrica' ? 'Rúbrica' : 'Lista de cotejo'}</td><td class="r">${(s.criterios || []).length}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${abierta === p.id ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Campo</th><th>Sesión</th><th>Evalúa con</th><th>Hora</th></tr></thead><tbody>${p.sesiones.slice().sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))).map((s) => `<tr><td class="num">${esc(WD.fechaLarga(s.fecha))}</td><td>${WD.CAMPO_CORTO[s.campo]}</td><td style="white-space:normal"><button class="link" data-act="verSesion" data-id="${s.id}">${esc(s.titulo || s.proyecto)}</button>${s.sesionN ? ` <span class="tiny muted">${esc(s.sesionN)}</span>` : ''}</td><td>${esc(s.instrumentoNombre || (s.instrumento === 'rubrica' ? 'Rúbrica' : 'Lista de cotejo'))}</td><td class="num">${esc(WD.horaSesion ? WD.horaSesion(s) : s.hora || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
         </div>`; }).join('')}</div>`
       : `<div class="empty"><h3>Aún no hay planeaciones</h3><p class="small">Cuando subas una, tus clases aparecen en Inicio con su hora y su lista de evaluación.</p></div>`}`;
     },

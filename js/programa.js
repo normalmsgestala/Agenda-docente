@@ -33,7 +33,10 @@
     let i = xs.findIndex((x) => WD.norm(x.c) === k); if (i < 0) { xs.push({ c: txt, p: [] }); i = xs.length - 1; WD.save(); }
     const e = xs[i]; let cambio = false;
     (s.pdaTexto && s.pdaTexto.length ? s.pdaTexto : [s.pda]).map(limpiarPDA).filter((t) => t.length > 8).forEach((t) => { if (!e.p.some((p) => WD.norm(p.t) === WD.norm(t))) { e.p.push({ t, i: [] }); cambio = true; } });
-    if (!e.p.length) { e.p.push({ t: 'Evaluación del contenido (este contenido no está en el catálogo de tu grado)', i: [] }); cambio = true; }
+    const GEN = 'Evaluación del contenido (este contenido no está en el catálogo de tu grado)';
+    // Si ya llegaron los PDA reales de la planeación, se quita la columna genérica (solo si aún no tiene calificaciones)
+    if (e.p.length > 1 && e.p.some((p) => p.t === GEN) && !WD.state.actividades.some((a) => a.pdaEval && a.campo === campo && a.pda && a.pda.c === BASE_EXTRA + i)) { e.p = e.p.filter((p) => p.t !== GEN); cambio = true; }
+    if (!e.p.length) { e.p.push({ t: GEN, i: [] }); cambio = true; }
     if (cambio) WD.save(); return BASE_EXTRA + i;
   };
   WD.pdaDe = (act) => { if (!act || !act.pda) return null; const c = contDe(act.campo, act.pda.c); const p = c && c.p[act.pda.p]; return p ? { contenido: c.c, pda: p.t, indicadores: p.i, ci: act.pda.c, pi: act.pda.p } : null; };
@@ -131,8 +134,12 @@
     const st = cpTri(tri, campo); const out = new Map();
     WD.state.planeaciones.forEach((p) => p.sesiones.forEach((s) => {
       if (s.campo !== campo || !s.fecha || WD.trimestreDe(s.fecha) !== tri) return;
-      let ci = WD.buscarContenido(campo, s.contenido, s.pdaTexto && s.pdaTexto.length ? s.pdaTexto : [s.pda]); if (ci === null || ci === undefined) ci = extraDeSesion(campo, s); if (ci === null || ci === undefined) return;
-      const x = out.get(ci) || { ci, planeacion: [], desde: s.fecha, hasta: s.fecha }; x.planeacion.push(s); if (s.fecha < x.desde) x.desde = s.fecha; if (s.fecha > x.hasta) x.hasta = s.fecha; out.set(ci, x);
+      // una sesión puede traer dos contenidos («Pensamiento científico: … *Pensamiento matemático: …»); los PDA van con el primero
+      (s.contenidos && s.contenidos.length ? s.contenidos : [s.contenido]).forEach((cont, k) => {
+        const ss = k ? { ...s, contenido: cont, pdaTexto: [], pda: '' } : { ...s, contenido: cont };
+        let ci = WD.buscarContenido(campo, cont, k ? [] : (s.pdaTexto && s.pdaTexto.length ? s.pdaTexto : [s.pda])); if (ci === null || ci === undefined) ci = extraDeSesion(campo, ss); if (ci === null || ci === undefined) return;
+        const x = out.get(ci) || { ci, planeacion: [], desde: s.fecha, hasta: s.fecha }; if (!x.planeacion.includes(s)) x.planeacion.push(s); if (s.fecha < x.desde) x.desde = s.fecha; if (s.fecha > x.hasta) x.hasta = s.fecha; out.set(ci, x);
+      });
     }));
     st.extra.forEach((ci) => { if (!out.has(ci)) out.set(ci, { ci, planeacion: [], manual: true }); });
     WD.state.actividades.forEach((a) => { if (a.pdaEval && a.trimestre === tri && a.campo === campo && a.pda && !out.has(a.pda.c)) out.set(a.pda.c, { ci: a.pda.c, planeacion: [], manual: true }); });
