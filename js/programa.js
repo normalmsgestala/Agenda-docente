@@ -171,6 +171,8 @@
   WD.irContenido = (campo, tri) => { campoPDA = campo; WD.evIrTab && WD.evIrTab('pda', tri); };
 
   const OPC = ['', '10', '9', '8', '7', '6', '5', 'NE'];
+  const abiertos = new Map(); // lo que el docente abrió o cerró (dura mientras la app está abierta)
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset && d.dataset.ab) abiertos.set(d.dataset.ab, d.open); }, true);
   const selCal = (a, al, d) => { const v = a ? a.calif?.[al] : undefined; const val = v === 0 ? 'NE' : v === undefined || v === null ? '' : String(v);
     return `<select class="pda-cal ${val === 'NE' ? 'ne' : ''}" aria-label="Calificación" data-tri="${d.tri}" data-campo="${esc(d.campo)}" data-ci="${d.ci}" data-pi="${d.pi}" data-col="${d.col}" data-al="${al}" ${a ? `data-a="${a.id}"` : ''}>${(OPC.includes(val) ? OPC : [...OPC, val]).map((o) => `<option ${o === val ? 'selected' : ''} value="${o}">${o || '·'}</option>`).join('')}</select>`; };
 
@@ -181,11 +183,16 @@
     const totPDA = cs.reduce((t, c) => t + c.p.length, 0);
     const evaluados = new Set(WD.state.actividades.filter((a) => a.pdaEval && a.trimestre === tri && a.campo === campo && a.pda && Object.keys(a.calif || {}).length).map((a) => `${a.pda.c}.${a.pda.p}`));
     const corta = (f) => WD.parseISO(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+    // Divulgación progresiva: solo se abre el contenido que se está viendo hoy (o el primero); los demás se abren con un toque
+    const hoyS = WD.iso(new Date()); const kAb = (ci) => `${tri}|${campo}|${ci}`;
+    const enCurso = lista.find((x) => x.desde && x.desde <= hoyS && hoyS <= (x.hasta || x.desde)) || lista.find((x) => x.desde && x.desde > hoyS) || lista[0];
+    const abierto = (ci) => (abiertos.has(kAb(ci)) ? abiertos.get(kAb(ci)) : enCurso && enCurso.ci === ci);
     const tarjeta = ({ ci, planeacion, desde, hasta, manual }) => {
       const c = contDe(campo, ci); if (!c) return ''; const esExtra = ci >= BASE_EXTRA;
       const grupos = c.p.map((p, pi) => { const cols = colsPDA(tri, campo, ci, pi); return { p, pi, cols: cols.length ? cols : [null] }; });
       const d0 = { tri, campo, ci };
-      return `<details class="card" open style="padding:0"><summary style="cursor:pointer;padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:220px">${esExtra ? '' : `${ci + 1}. `}${esc(c.c)}</b>${esExtra ? '<span class="pill warn" title="Este contenido no está en el catálogo de tu grado: sus PDA se tomaron de tu planeación">PDA de tu planeación</span>' : ''}
+      const nP = c.p.length, nEv = c.p.filter((_, pi) => evaluados.has(`${ci}.${pi}`)).length;
+      return `<details class="card" ${abierto(ci) ? 'open' : ''} data-ab="${kAb(ci)}" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:220px">${esExtra ? '' : `${ci + 1}. `}${esc(c.c)}</b><span class="pill ${nEv === nP ? 'ok' : ''}" title="PDA con calificaciones">${nEv} de ${nP} PDA</span>${esExtra ? '<span class="pill warn" title="Este contenido no está en el catálogo de tu grado: sus PDA se tomaron de tu planeación">PDA de tu planeación</span>' : ''}
           ${planeacion.length ? `<span class="pill">De tu planeación · ${corta(desde)}${hasta !== desde ? `–${corta(hasta)}` : ''}</span>` : '<span class="pill">Agregado</span>'}
           <button class="btn sm ghost" data-act="contQuitar" data-tri="${tri}" data-campo="${esc(campo)}" data-ci="${ci}" title="Quitar este contenido del trimestre">Quitar</button></summary>
         <div class="tbl-wrap" style="margin:0 12px 12px"><table class="tbl pda-tbl"><thead>

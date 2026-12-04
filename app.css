@@ -511,3 +511,10 @@ body.expo-on .pet { display: none; }
 .visor-flecha:first-child { left: 0; } .visor-flecha:last-child { right: 0; }
 .visor-flecha:hover { color: #fff; background: rgba(255,255,255,.04); }
 .visor.lleno .visor-bar { opacity: .15; transition: opacity .2s; } .visor.lleno .visor-bar:hover { opacity: 1; }
+/* Hoy: lo del día arriba */
+.hoy-card { gap: 12px; }
+.hoy-ses { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.hoy-ses .ses.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.chip-guia { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
+.chip-guia:hover { color: var(--ink); border-color: var(--line-2); }
+.guia-dia { border-top: 0; padding-top: 2px; }

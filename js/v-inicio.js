@@ -38,8 +38,25 @@
     return `<span class="pill ok">${pres} presente${pres === 1 ? '' : 's'}</span>${c.F ? `<span class="pill bad">${c.F} falta${c.F > 1 ? 's' : ''}</span>` : ''}${c.R ? `<span class="pill warn">${c.R} retardo${c.R > 1 ? 's' : ''}</span>` : ''}${c.J ? `<span class="pill acc">${c.J} justificada${c.J > 1 ? 's' : ''}</span>` : ''}${c.S ? `<span class="pill warn">${c.S} ${c.S > 1 ? 'salieron' : 'salió'} antes</span>` : ''}`;
   }
   WD.resumenDia = resumenDia;
+  // «Hoy»: lo que más se usa, arriba (clase de ahora o la que sigue, guía del día y pasar lista)
+  function hoyHTML(hoyS) {
+    const orden = (a, b) => (a.hora || '99').localeCompare(b.hora || '99') || WD.CAMPOS.indexOf(a.campo) - WD.CAMPOS.indexOf(b.campo);
+    let f = hoyS, ses = WD.sesionesDe(f).sort(orden), k = 0;
+    while (!ses.length && k < 14 && WD.state.planeaciones.length) { k++; f = iso(addDays(WD.parseISO(hoyS), k)); ses = WD.sesionesDe(f).sort(orden); }
+    if (!ses.length) return '';
+    const esHoy = f === hoyS; const ahora = new Date(); const hm = WD.pad(ahora.getHours()) + ':' + WD.pad(ahora.getMinutes());
+    const actual = esHoy ? ses.find((s) => s.hora && s.horaFin && s.hora <= hm && hm < s.horaFin) : null;
+    const sig = esHoy && !actual ? ses.find((s) => s.hora && s.hora > hm) : null;
+    const guias = WD.botonesGuia ? WD.guiasDe(f).slice().sort((a, b) => ['pres', 'libreta', 'plan', 'otro'].indexOf(a.tipo) - ['pres', 'libreta', 'plan', 'otro'].indexOf(b.tipo)) : [];
+    return `<section class="card hoy-card" aria-label="${esHoy ? 'Hoy' : 'Próxima clase'}">
+      <div class="card-h"><h2 class="grow">${esHoy ? 'Hoy' : `Próxima clase · ${esc(WD.fechaLarga(f))}`}</h2>${esHoy && !(WD.diaSinClases && WD.diaSinClases(f)) ? `<a class="btn sm" href="#asistencia">${WD.icon('asistencia')} Pasar lista</a>` : ''}</div>
+      <div class="hoy-ses">${ses.map((s) => { const est = s === actual ? 'Ahora' : s === sig ? 'Sigue' : ''; return `<button class="ses ${est ? 'on' : ''}" data-act="verSesion" data-id="${s.id}"><span class="c">${esc(WD.CAMPO_CORTO[s.campo] || s.campo)}${est ? ` · <b>${est}</b>` : ''}</span><span class="t">${esc(s.titulo || s.proyecto || '')}</span>${WD.horaSesion && WD.horaSesion(s) ? `<span class="h">${WD.horaSesion(s)}${s.sesionN ? ` · sesión ${esc(s.sesionN.replace('/', ' de '))}` : ''}</span>` : ''}</button>`; }).join('')}</div>
+      ${guias.length ? `<div class="row" style="gap:8px;flex-wrap:wrap">${guias.map((g) => `<button class="btn sm ${g.tipo === 'pres' ? 'pri' : ''}" data-act="verGuia" data-id="${g.id}" data-fecha="${f}">${WD.icon(g.tipo === 'pres' ? 'proyector' : g.tipo === 'libreta' ? 'agenda' : 'documento')} ${esc(WD.TIPOS_GUIA[g.tipo])}</button>`).join('')}</div>` : ''}
+    </section>`;
+  }
   WD.act.guardarAsist = (el) => { const f = el.dataset.f; WD.state.asistencia[f] = WD.state.asistencia[f] || {}; WD.save(); WD.toast('Asistencia guardada'); };
 
+  WD.act.ocultarEmpezar = () => { WD.state.ajustes.ocultarEmpezar = true; WD.save(); WD.refrescar(); };
   WD.views.inicio = {
     titulo: 'Inicio',
     render() {
@@ -50,7 +67,7 @@
       const rango = semana.getMonth() === viernes.getMonth() ? `${semana.getDate()} al ${viernes.getDate()} de ${MESES[viernes.getMonth()]}` : `${semana.getDate()} de ${MESES[semana.getMonth()]} al ${viernes.getDate()} de ${MESES[viernes.getMonth()]}`;
       const hayPlan = WD.state.planeaciones.length > 0;
       const e = WD.state.escuela;
-      const ps = pasos(); const faltan = ps.filter((p) => !p.ok);
+      const ps = pasos(); const faltan = ps.filter((p) => !p.ok); const esencial = !WD.state.alumnos.length || !WD.state.planeaciones.length;
       const fechaAsis = hoy.getDay() === 0 || hoy.getDay() === 6 ? null : hoyS;
       const week = dias.map((d) => {
         const f = iso(d); const ses = WD.sesionesDe(f).sort((a, b) => (a.hora && b.hora ? a.hora.localeCompare(b.hora) : 0) || WD.CAMPOS.indexOf(a.campo) - WD.CAMPOS.indexOf(b.campo));
@@ -58,14 +75,16 @@
         const evHTML = evs.filter((e) => e.tipo !== 'efemeride').map((e) => `<button class="ses" data-act="verEvento" data-id="${e.id}" style="border-style:dashed">${WD.chipEvento(e, true)}${sc === e ? '<span class="tiny muted">Sin clases</span>' : ''}</button>`).join('') + evs.filter((e) => e.tipo === 'efemeride').map((e) => WD.chipEvento(e)).join('');
         return `<div class="day ${f === hoyS ? 'hoy' : ''} ${sc ? 'sc' : ''}"><div class="dh"><b>${d.getDate()}</b><span>${WD.DIAS[d.getDay()]}</span>${f === hoyS ? '<span class="pill acc" style="margin-left:auto">Hoy</span>' : ''}</div>${evHTML}${(WD.cumplesDe ? WD.cumplesDe(f) : []).map((a) => `<button class="ses" data-act="cumpleFiesta" data-al="${a.id}" style="border-style:dashed"><span class="c">Cumpleaños</span><span class="t">${esc([a.nombres, a.paterno].filter(Boolean).join(' '))}</span></button>`).join('')}
           ${ses.length ? ses.map((s, i) => { const act = WD.state.actividades.find((a) => a.sesionId === s.id); const cal = act && Object.keys(act.calif || {}).length; return `<button class="ses ${cal ? 'done' : ''}" data-act="verSesion" data-id="${s.id}"><span class="c">${esc(WD.CAMPO_CORTO[s.campo] || s.campo)}${cal ? ' · evaluada' : ''}</span><span class="t">${esc(s.titulo || s.proyecto || 'Sesión ' + s.numero)}</span>${(WD.horaSesion && WD.horaSesion(s)) || horaDe(i) ? `<span class="h">${(WD.horaSesion && WD.horaSesion(s)) || horaDe(i)}</span>` : ''}</button>`; }).join('') + (WD.fijasDe ? WD.fijasDe(f) : []).map((b) => `<span class="tiny muted" style="display:block">${esc(b.inicio)} ${esc(b.actividad)}</span>`).join('') : `<span class="tiny faint">${hayPlan && !sc ? 'Sin sesiones' : ''}</span>`}
-          ${WD.guiasDe && WD.guiasDe(f).length ? `<div class="guia-dia">${WD.guiasDe(f).map((g) => `<button class="link tiny" data-act="verGuia" data-id="${g.id}" data-fecha="${f}">${({ plan: 'Planeación', libreta: 'Libreta', pres: 'Presentación', otro: 'Guía' })[g.tipo]}</button>`).join('')}</div>` : ''}
+          ${WD.guiasDe && WD.guiasDe(f).length ? `<div class="guia-dia">${WD.guiasDe(f).map((g) => `<button class="chip-guia" data-act="verGuia" data-id="${g.id}" data-fecha="${f}">${({ plan: 'Planeación', libreta: 'Libreta', pres: 'Presentación', otro: 'Guía' })[g.tipo]}</button>`).join('')}</div>` : ''}
         </div>`;
       }).join('');
       return `
       <div class="hello"><div style="flex:1;min-width:0"><div class="k">Agenda Maestro</div><h1>${esc(WD.state.docente.nombre)}</h1>
         <p class="muted" style="margin-top:6px">${esc(WD.fechaLarga(hoyS))}${e.grado ? ` · ${esc(e.grado)} ${esc(e.grupo)}` : ''}${e.nombre ? ` · ${esc(e.nombre)}` : ''}</p></div></div>
-      ${faltan.length ? `<div class="card"><div class="card-h"><h2 class="grow">Para empezar</h2><span class="small muted">${ps.length - faltan.length} de ${ps.length}</span></div><div class="steps g4 grid">${ps.map((p, i) => `<a class="stepi ${p.ok ? 'ok' : ''}" href="${p.to ? '#' + p.to : '#'}" ${p.act ? `data-act="${p.act}"` : ''}><span class="n">${p.ok ? '✓' : i + 1}</span><span class="small">${p.t}</span></a>`).join('')}</div></div>` : ''}
-      ${(() => { const p = WD.entregasPendientes ? WD.entregasPendientes() : []; return p.length ? `<a class="card row" href="#control" style="text-decoration:none;color:inherit"><span class="pill warn">Entregas del mes</span><span class="small" style="flex:1">Te falta: ${p.map((x) => esc(x.nombre)).join(' · ')}</span><span class="ico-s" style="display:inline-flex;width:18px;height:18px;flex:none">${WD.icon('der')}</span></a>` : ''; })()}
+      ${hoyHTML(hoyS)}
+      ${faltan.length && !esencial ? (WD.state.ajustes.ocultarEmpezar ? '' : `<div class="card row" style="padding:10px 14px;gap:10px"><span class="small muted" style="flex:1">Para completar: ${faltan.map((p) => `<a href="${p.to ? '#' + p.to : '#'}" ${p.act ? `data-act="${p.act}"` : ''}>${p.t}</a>`).join(' · ')}</span><button class="btn sm ghost" data-act="ocultarEmpezar" aria-label="Ocultar">✕</button></div>`) : ''}
+      ${faltan.length && esencial ? `<div class="card"><div class="card-h"><h2 class="grow">Para empezar</h2><span class="small muted">${ps.length - faltan.length} de ${ps.length}</span></div><div class="steps g4 grid">${ps.map((p, i) => `<a class="stepi ${p.ok ? 'ok' : ''}" href="${p.to ? '#' + p.to : '#'}" ${p.act ? `data-act="${p.act}"` : ''}><span class="n">${p.ok ? '✓' : i + 1}</span><span class="small">${p.t}</span></a>`).join('')}</div></div>` : ''}
+      ${(() => { const p = WD.entregasPendientes ? WD.entregasPendientes() : []; return p.length ? `<a class="card row" href="#control" style="text-decoration:none;color:inherit;flex-wrap:wrap"><span class="pill warn">Entregas del mes</span><span class="small" style="flex:1;min-width:200px">Te falta: ${p.map((x) => esc(x.nombre)).join(' · ')}</span><span class="ico-s" style="display:inline-flex;width:18px;height:18px;flex:none">${WD.icon('der')}</span></a>` : ''; })()}
       ${WD.avisoTrimestreHTML ? WD.avisoTrimestreHTML() : ''}
       <div class="home">
         <section class="stack" aria-label="Semana">
